@@ -213,9 +213,7 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
    * Vends credentials for the repository root of the table (on Azure Blob endpoints and on ADLS
    * without a hierarchical namespace, the SAS token covers the whole container). Before every vend,
    * the root is validated again against the namespace path, so that a root which no longer
-   * satisfies the catalog's location rules gets no credentials. The table path cannot be used for
-   * this: its leaf's own location would act as the structural parent, so the check would always
-   * pass.
+   * satisfies the catalog's location rules gets no credentials.
    */
   private List<StorageAccessConfig> vendStorageAccessConfigs(
       TableIdentifier identifier,
@@ -232,7 +230,7 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
 
     try {
       CatalogUtils.validateLocationsForTableLike(
-          realmConfig(), identifier, Set.of(root), namespacePath);
+          realmConfig(), identifier, Set.of(root), namespacePath.getRawFullPath());
     } catch (ForbiddenException e) {
       LOGGER
           .atError()

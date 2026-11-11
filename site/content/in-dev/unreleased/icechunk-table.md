@@ -114,7 +114,7 @@ that is created with an explicit location:
 4. Unless the catalog allows overlapping table locations (`ALLOW_TABLE_LOCATION_OVERLAP`, catalog
    property `polaris.config.allow.overlapping.table.location`, default `false`), the location must
    not contain, equal, or lie inside the location of another Iceberg table, Icechunk table, or
-   namespace (and, without `OPTIMIZED_SIBLING_CHECK`, a generic table that has a location). The
+   namespace (and, when the list-based check runs, a generic table that has a location). The
    table's own namespace and its parent namespaces are the exception: the location may lie inside
    their locations, but it may not equal any of them. A sibling that only shares a string prefix,
    such as `.../repo-other/` next to `.../repo/`, does not overlap. Polaris does not store the
@@ -123,12 +123,11 @@ that is created with an explicit location:
 A location that breaks rule 2, 3, or 4 is rejected with `403 Forbidden`.
 
 Without `OPTIMIZED_SIBLING_CHECK`, the overlap check of rule 4 compares the location only with the
-entities directly under the same namespace and with the locations of the parent namespaces. It also
-skips a namespace that has the same name as the new table. The JDBC and in-memory metastores allow a
-namespace and a table-like entity with the same name under one parent, so without
-`OPTIMIZED_SIBLING_CHECK` an Icechunk repository root can equal or contain the location of such a
-namespace, or the reverse; the NoSQL metastore rejects such a pair. With `OPTIMIZED_SIBLING_CHECK`,
-Polaris checks against a location index that covers these entities in the whole catalog. On the
+entities directly under the same namespace, including a namespace with the same name as the table,
+and with the locations of the parent namespaces. Sibling Iceberg tables' `write.data.path` and
+`write.metadata.path` are also compared. With `OPTIMIZED_SIBLING_CHECK`, Polaris checks base locations
+against a location index that covers these entities in the whole catalog. If unstructured table
+locations are allowed, it also runs the list-based check to cover sibling tables' write paths. On the
 JDBC metastore, a location with more than 40 `/` characters is checked without the index, as if
 `OPTIMIZED_SIBLING_CHECK` were disabled.
 

@@ -130,6 +130,7 @@ import org.apache.polaris.core.persistence.dao.entity.PrincipalSecretsResult;
 import org.apache.polaris.core.persistence.dao.entity.PrivilegeResult;
 import org.apache.polaris.core.persistence.resolver.PolarisResolutionManifest;
 import org.apache.polaris.core.persistence.resolver.ResolutionManifestFactory;
+import org.apache.polaris.core.persistence.resolver.Resolvable;
 import org.apache.polaris.core.persistence.resolver.ResolvedPathKey;
 import org.apache.polaris.core.persistence.resolver.ResolverPath;
 import org.apache.polaris.core.persistence.resolver.ResolverStatus;
@@ -178,6 +179,7 @@ public class PolarisAdminService {
   private final ServiceIdentityProvider serviceIdentityProvider;
   private final ReservedProperties reservedProperties;
   private final S3CredentialVendingMechanisms vendingMechanisms;
+  private final CatalogConfigValidators catalogConfigValidators;
 
   @Inject
   public PolarisAdminService(
@@ -189,7 +191,8 @@ public class PolarisAdminService {
       @NonNull PolarisPrincipal principal,
       @NonNull PolarisAuthorizer authorizer,
       @NonNull ReservedProperties reservedProperties,
-      @NonNull S3CredentialVendingMechanisms vendingMechanisms) {
+      @NonNull S3CredentialVendingMechanisms vendingMechanisms,
+      @NonNull CatalogConfigValidators catalogConfigValidators) {
     this.callContext = callContext;
     this.realmConfig = callContext.getRealmConfig();
     this.resolutionManifestFactory = resolutionManifestFactory;
@@ -199,6 +202,7 @@ public class PolarisAdminService {
     this.userSecretsManager = userSecretsManager;
     this.serviceIdentityProvider = serviceIdentityProvider;
     this.reservedProperties = reservedProperties;
+    this.catalogConfigValidators = catalogConfigValidators;
     this.vendingMechanisms = vendingMechanisms;
   }
 
@@ -281,6 +285,9 @@ public class PolarisAdminService {
     PolarisResolutionManifest resolutionManifest = newResolutionManifest(referenceCatalogName);
     resolutionManifest.addTopLevelName(topLevelEntityName, entityType, false /* isOptional */);
     AuthorizationState authorizationState = new AuthorizationState(resolutionManifest);
+    if (referenceCatalogName != null) {
+      authorizationState.select(Resolvable.REFERENCE_CATALOG);
+    }
     AuthorizationRequest authorizationRequest =
         new AuthorizationRequest(
             polarisPrincipal,
@@ -839,6 +846,7 @@ public class PolarisAdminService {
         validateS3CredentialVendingMechanism(catalog.getStorageConfigInfo());
 
     CatalogEntity entity = CatalogEntity.fromCatalog(realmConfig, catalog);
+    catalogConfigValidators.validate(catalog);
     if (mechanism != null) {
       // Safe: CatalogEntity.Builder.processStorageConfigurationInfo always converts an
       // AwsStorageConfigInfo request to an AwsStorageConfigurationInfo.
@@ -1092,6 +1100,7 @@ public class PolarisAdminService {
     }
     CatalogEntity updatedEntity = updateBuilder.build();
 
+    catalogConfigValidators.validate(updatedEntity.asCatalog(getServiceIdentityProvider()));
     validateUpdateCatalogDiffOrThrow(currentCatalogEntity, updatedEntity);
 
     if (mechanism != null) {

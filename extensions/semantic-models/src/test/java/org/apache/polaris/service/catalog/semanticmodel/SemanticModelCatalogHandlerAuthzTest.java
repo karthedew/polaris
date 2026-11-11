@@ -167,12 +167,13 @@ class SemanticModelCatalogHandlerAuthzTest extends AbstractSemanticModelCatalogH
     doAnswer(
             invocation -> {
               AuthorizationState authorizationState = invocation.getArgument(0);
-              authorizationState.getResolutionManifest().resolveAll();
+              authorizationState.resolve();
               return null;
             })
         .when(authorizer)
-        .resolveAuthorizationInputs(any(), any());
-    when(authorizer.authorize(any(), any())).thenReturn(AuthorizationDecision.allow());
+        .resolveAuthorizationInputs(any(), any(AuthorizationRequest.class));
+    when(authorizer.authorize(any(), any(AuthorizationRequest.class)))
+        .thenReturn(AuthorizationDecision.allow());
 
     handler(authorizer).loadSemanticModel(identifier("m1"));
 

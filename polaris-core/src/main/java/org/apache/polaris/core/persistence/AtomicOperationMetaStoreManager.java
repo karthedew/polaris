@@ -76,6 +76,7 @@ import org.apache.polaris.core.policy.PolicyMappingUtil;
 import org.apache.polaris.core.policy.PolicyType;
 import org.apache.polaris.core.storage.PolarisStorageConfigurationInfo;
 import org.apache.polaris.core.storage.PolarisStorageIntegration;
+import org.apache.polaris.core.storage.StorageLocation;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -1095,6 +1096,10 @@ public class AtomicOperationMetaStoreManager extends BaseMetaStoreManager {
       renamedEntityToReturn =
           this.persistEntityAfterChange(
               callCtx, ms, refreshEntityToRenameBuilder.build(), true, refreshEntityToRename);
+    } catch (EntityAlreadyExistsException e) {
+      // Another writer claimed the destination name after the check above.
+      return new EntityResult(
+          BaseResult.ReturnStatus.ENTITY_ALREADY_EXISTS, e.getExistingEntity().getSubTypeCode());
     } catch (RetryOnConcurrencyException e) {
       return new EntityResult(
           BaseResult.ReturnStatus.TARGET_ENTITY_CONCURRENTLY_MODIFIED, e.getMessage());
@@ -1178,15 +1183,13 @@ public class AtomicOperationMetaStoreManager extends BaseMetaStoreManager {
       }
 
       // get the list of catalog roles, at most 2
-      List<PolarisBaseEntity> catalogRoles =
-          ms.listFullEntities(
+      List<EntityNameLookupRecord> catalogRoles =
+          ms.listEntities(
                   callCtx,
                   catalogId,
                   catalogId,
                   PolarisEntityType.CATALOG_ROLE,
                   PolarisEntitySubType.ANY_SUBTYPE,
-                  entity -> true,
-                  Function.identity(),
                   PageToken.fromLimit(2))
               .items();
 
@@ -1198,7 +1201,17 @@ public class AtomicOperationMetaStoreManager extends BaseMetaStoreManager {
       // if 1, drop the last catalog role. Should be the catalog admin role but don't validate this
       if (!catalogRoles.isEmpty()) {
         // drop the last catalog role in that catalog, should be the admin catalog role
-        this.dropEntity(callCtx, ms, catalogRoles.get(0));
+        EntityNameLookupRecord lastCatalogRole = catalogRoles.get(0);
+        PolarisBaseEntity catalogRoleToDrop =
+            ms.lookupEntity(
+                callCtx,
+                lastCatalogRole.getCatalogId(),
+                lastCatalogRole.getId(),
+                lastCatalogRole.getTypeCode());
+        // null means it was dropped concurrently, which leaves nothing to do
+        if (catalogRoleToDrop != null) {
+          this.dropEntity(callCtx, ms, catalogRoleToDrop);
+        }
       }
     } else if (refreshEntityToDrop.getType() == PolarisEntityType.NAMESPACE) {
       if (ms.hasChildren(
@@ -1794,12 +1807,13 @@ public class AtomicOperationMetaStoreManager extends BaseMetaStoreManager {
   /** {@inheritDoc} */
   @Override
   public <T extends PolarisEntity & LocationBasedEntity>
-      Optional<Optional<String>> hasOverlappingSiblings(
+      LocationOverlapResult hasOverlappingSiblings(
           @NonNull PolarisCallContext callContext,
-          @NonNull List<PolarisEntityCore> parentPath,
-          T entity) {
+          T entity,
+          @NonNull Set<Long> parentPathIds,
+          @Nullable StorageLocation searchRoot) {
     BasePersistence ms = callContext.getMetaStore();
-    return ms.hasOverlappingSiblings(callContext, parentPath, entity);
+    return ms.hasOverlappingSiblings(callContext, entity, parentPathIds, searchRoot);
   }
 
   @Override

@@ -23,14 +23,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.iceberg.catalog.Namespace;
 import org.apache.iceberg.catalog.TableIdentifier;
 import org.apache.iceberg.exceptions.ForbiddenException;
 import org.apache.polaris.core.PolarisCallContext;
+import org.apache.polaris.core.admin.model.Catalog;
 import org.apache.polaris.core.config.FeatureConfiguration;
 import org.apache.polaris.core.config.RealmConfig;
+import org.apache.polaris.core.entity.CatalogEntity;
 import org.apache.polaris.core.entity.LocationBasedEntity;
 import org.apache.polaris.core.entity.NamespaceEntity;
 import org.apache.polaris.core.entity.PolarisEntity;
@@ -38,6 +41,7 @@ import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
 import org.apache.polaris.core.entity.PolarisEntityUtils;
 import org.apache.polaris.core.exceptions.CommitConflictException;
+import org.apache.polaris.core.persistence.LocationOverlapResult;
 import org.apache.polaris.core.persistence.PolarisMetaStoreManager;
 import org.apache.polaris.core.persistence.PolarisResolvedPathWrapper;
 import org.apache.polaris.core.persistence.dao.entity.ListEntitiesResult;
@@ -47,6 +51,8 @@ import org.apache.polaris.core.persistence.resolver.ResolvedPathKey;
 import org.apache.polaris.core.persistence.resolver.ResolverPath;
 import org.apache.polaris.core.persistence.resolver.ResolverStatus;
 import org.apache.polaris.core.storage.StorageLocation;
+import org.apache.polaris.core.storage.StorageUtil;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -85,29 +91,53 @@ public class LocationOverlapValidator {
    * Validate no location overlap exists between the entity path and its sibling entities. This
    * resolves all siblings at the same level as the target entity (namespaces if the target entity
    * is a namespace whose parent is the catalog, namespaces and tables otherwise) and checks the
-   * base-location property of each. The target entity's base location may not be a prefix or a
-   * suffix of any sibling entity's base location.
+   * locations used by each: the base location and, for Iceberg tables, the {@code write.data.path}
+   * and {@code write.metadata.path}. The target entity's base location may not be a prefix or a
+   * suffix of any of these locations.
+   *
+   * <p>The optimized sibling check first checks base locations across the catalog. Unless
+   * unstructured table locations are allowed, or the catalog is external, this is sufficient.
+   * Otherwise, the list-based check then checks siblings' base locations and write paths.
    */
   public <T extends PolarisEntity & LocationBasedEntity> void validateNoLocationOverlap(
       T entity, List<PolarisEntity> parentPath) {
+    validateNoLocationOverlap(entity, parentPath, null);
+  }
+
+  /**
+   * @param searchRoot if not null, only the entities located at or below this location are
+   *     considered by the optimized sibling check
+   */
+  public <T extends PolarisEntity & LocationBasedEntity> void validateNoLocationOverlap(
+      T entity, List<PolarisEntity> parentPath, @Nullable StorageLocation searchRoot) {
 
     String location = entity.getBaseLocation();
     String name = entity.getName();
 
     // Attempt to directly query for siblings
-    boolean useOptimizedSiblingCheck =
-        realmConfig.getConfig(FeatureConfiguration.OPTIMIZED_SIBLING_CHECK);
-    if (useOptimizedSiblingCheck) {
-      Optional<Optional<String>> directSiblingCheckResult =
-          metaStoreManager.hasOverlappingSiblings(
-              polarisCallContext, PolarisEntity.toCoreList(parentPath), entity);
-      if (directSiblingCheckResult.isPresent()) {
-        if (directSiblingCheckResult.get().isPresent()) {
-          throw new ForbiddenException(
-              "Unable to create entity at location '%s' because it conflicts with existing table or namespace at %s",
-              location, directSiblingCheckResult.get().get());
-        } else {
-          return;
+    if (realmConfig.getConfig(FeatureConfiguration.OPTIMIZED_SIBLING_CHECK)) {
+      // The entity's own parents may contain its location without being reported.
+      Set<Long> parentPathIds =
+          parentPath.stream().map(PolarisEntity::getId).collect(Collectors.toSet());
+      switch (metaStoreManager.hasOverlappingSiblings(
+          polarisCallContext, entity, parentPathIds, searchRoot)) {
+        case LocationOverlapResult.Overlap overlap ->
+            throw new ForbiddenException(
+                "Unable to create entity at location '%s' because it conflicts with existing table or namespace at %s",
+                location, overlap.conflictingLocation());
+        case LocationOverlapResult.NoOverlap ignored -> {
+          CatalogEntity catalogEntity = CatalogEntity.of(parentPath.getFirst());
+          if (!realmConfig.getConfig(
+                  FeatureConfiguration.ALLOW_UNSTRUCTURED_TABLE_LOCATION, catalogEntity)
+              && catalogEntity.getCatalogType() != Catalog.TypeEnum.EXTERNAL) {
+            // Unless unstructured table locations are allowed, credentials are only vended for
+            // locations under a table's base location, which the optimized check covers. Listing
+            // siblings to also check their write paths is not needed.
+            return;
+          }
+        }
+        case LocationOverlapResult.Unsupported ignored -> {
+          // Continue with list-based overlap validation below.
         }
       }
     }
@@ -168,18 +198,24 @@ public class LocationOverlapValidator {
             .toList();
     List<ResolvedPathKey> pathsToResolve =
         new ArrayList<>(siblingTables.size() + siblingNamespaces.size());
-    siblingTables.forEach(
-        tbl -> {
-          if (!tbl.name().equals(name)) {
-            pathsToResolve.add(ResolvedPathKey.ofTableLike(tbl));
-          }
-        });
-    siblingNamespaces.forEach(
-        ns -> {
-          if (!ns.level(ns.length() - 1).equals(name)) {
-            pathsToResolve.add(ResolvedPathKey.ofNamespace(ns));
-          }
-        });
+
+    // Skip the entity itself, which is listed among its siblings when it is being updated. A table
+    // and a namespace may share a name, so only skip a sibling of the same type as the entity.
+    boolean skipSelfTable = entity.getType() == PolarisEntityType.TABLE_LIKE;
+    for (TableIdentifier tbl : siblingTables) {
+      if (skipSelfTable && tbl.name().equals(name)) {
+        continue;
+      }
+      pathsToResolve.add(ResolvedPathKey.ofTableLike(tbl));
+    }
+
+    boolean skipSelfNamespace = entity.getType() == PolarisEntityType.NAMESPACE;
+    for (Namespace ns : siblingNamespaces) {
+      if (skipSelfNamespace && ns.level(ns.length() - 1).equals(name)) {
+        continue;
+      }
+      pathsToResolve.add(ResolvedPathKey.ofNamespace(ns));
+    }
 
     StorageLocation targetLocation = StorageLocation.of(location);
 
@@ -213,20 +249,38 @@ public class LocationOverlapValidator {
 
     for (PolarisEntity entityToCheck :
         resolveOptionalPaths(pathsToResolve, parentPath.getFirst().getName())) {
-      PolarisEntityUtils.asLocationBasedEntity(entityToCheck)
-          .map(LocationBasedEntity::getBaseLocation)
-          .map(StorageLocation::of)
-          .ifPresent(
-              siblingLocation -> {
-                if (targetLocation.isChildOf(siblingLocation)
-                    || siblingLocation.isChildOf(targetLocation)) {
-                  throw new ForbiddenException(
-                      "Unable to create entity at location '%s' because it conflicts with existing table or namespace at "
-                          + "location '%s'",
-                      targetLocation, siblingLocation);
-                }
-              });
+      for (String sibling : getLocationsUsedBySibling(entityToCheck)) {
+        StorageLocation siblingLocation = StorageLocation.of(sibling);
+        if (targetLocation.isChildOf(siblingLocation)
+            || siblingLocation.isChildOf(targetLocation)) {
+          throw new ForbiddenException(
+              "Unable to create entity at location '%s' because it conflicts with existing table or namespace at "
+                  + "location '%s'",
+              targetLocation, siblingLocation);
+        }
+      }
     }
+  }
+
+  /**
+   * Returns the locations used by a sibling entity: its base location and, for an Iceberg table,
+   * its {@code write.data.path} and {@code write.metadata.path}. Credentials vended for a table
+   * cover all of these locations.
+   */
+  private static Set<String> getLocationsUsedBySibling(PolarisEntity sibling) {
+    String baseLocation =
+        PolarisEntityUtils.asLocationBasedEntity(sibling)
+            .map(LocationBasedEntity::getBaseLocation)
+            .orElse(null);
+    if (baseLocation == null) {
+      return Set.of();
+    }
+    if (sibling.getType() == PolarisEntityType.TABLE_LIKE
+        && sibling.getSubType() == PolarisEntitySubType.ICEBERG_TABLE) {
+      return StorageUtil.getLocationsUsedByTable(
+          baseLocation, sibling.getInternalPropertiesAsMap());
+    }
+    return Set.of(baseLocation);
   }
 
   /** Resolves the given optional paths and returns the leaf entity of each path that exists. */

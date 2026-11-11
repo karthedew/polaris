@@ -38,7 +38,7 @@ Each guide has detailed instructions.
 
 - [Docker](https://docs.docker.com/get-docker/)
 - [Docker Compose](https://docs.docker.com/compose/install/)
-- [jq](https://stedolan.github.io/jq/download/) (for some examples)
+- [jq](https://jqlang.org/download/) (for some examples)
 
 ## Getting Started Examples
 
@@ -52,8 +52,7 @@ run in CI and locally.
 
 ### Running guides CI tests locally
 
-Requirements: Python 3.14 installed locally. Other Python 3 versions should work as well, but
-have not been validated.
+Requirements: Python 3.11 or later.
 
 To run tests for all guides in `site/content/guides`, run
 ```shell

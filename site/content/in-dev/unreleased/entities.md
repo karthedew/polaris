@@ -102,16 +102,18 @@ as follows:
 Icechunk repository locations take part in the location-overlap checks:
 
 - Creating an Icechunk table checks its location against the locations of Iceberg tables, other
-  Icechunk tables, and namespaces (and, without `OPTIMIZED_SIBLING_CHECK`, generic tables that have
+  Icechunk tables, and namespaces (and, when the list-based check runs, generic tables that have
   a location), unless `ALLOW_TABLE_LOCATION_OVERLAP` is enabled for the catalog.
 - Creating an Iceberg table or view or changing its location is checked against the locations of
   Icechunk tables, unless `ALLOW_TABLE_LOCATION_OVERLAP` is enabled for the catalog. Creating a
   namespace or changing its location is checked against them, unless
   `ALLOW_NAMESPACE_LOCATION_OVERLAP` is enabled.
 - Without `OPTIMIZED_SIBLING_CHECK`, these checks compare a location only with the entities directly
-  under the same parent and with the locations of the parent namespaces, and they do not compare a
-  namespace with a table-like entity of the same name under the same parent. With
-  `OPTIMIZED_SIBLING_CHECK`, they use a location index that covers the whole catalog.
+  under the same parent (including a namespace with the same name as a table-like entity) and with
+  the locations of the parent namespaces. Sibling Iceberg tables' `write.data.path` and
+  `write.metadata.path` are also compared. With `OPTIMIZED_SIBLING_CHECK`, they use a base-location
+  index that covers the whole catalog, supplemented by the list-based check when unstructured table
+  locations are allowed or the catalog is external.
 
 Privileges are not scoped by subtype. Table privileges granted on a catalog or namespace apply to
 the Icechunk tables in it as well as to Iceberg tables, and a table grant can target a single

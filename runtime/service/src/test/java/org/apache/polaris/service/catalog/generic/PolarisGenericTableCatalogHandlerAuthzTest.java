@@ -115,7 +115,8 @@ public class PolarisGenericTableCatalogHandlerAuthzTest extends PolarisAuthzTest
         .action(
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE1))
-                    .createGenericTable(newtable, "format", "file:///temp/", "doc", Map.of()))
+                    .createGenericTable(
+                        newtable, "format", "file:///tmp/authz/ns2/newtable", "doc", Map.of()))
         .cleanupAction(() -> newWrapper(Set.of(PRINCIPAL_ROLE2)).dropGenericTable(newtable))
         .shouldPassWith(PolarisPrivilege.TABLE_CREATE)
         .shouldPassWith(PolarisPrivilege.TABLE_FULL_METADATA)
@@ -135,6 +136,24 @@ public class PolarisGenericTableCatalogHandlerAuthzTest extends PolarisAuthzTest
         .shouldPassWith(PolarisPrivilege.TABLE_FULL_METADATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_METADATA)
+        .shouldPassWith(PolarisPrivilege.TABLE_MANAGE_STRUCTURE)
+        .shouldPassWith(PolarisPrivilege.TABLE_ASSIGN_UUID)
+        .shouldPassWith(PolarisPrivilege.TABLE_UPGRADE_FORMAT_VERSION)
+        .shouldPassWith(PolarisPrivilege.TABLE_ADD_SCHEMA)
+        .shouldPassWith(PolarisPrivilege.TABLE_SET_CURRENT_SCHEMA)
+        .shouldPassWith(PolarisPrivilege.TABLE_ADD_PARTITION_SPEC)
+        .shouldPassWith(PolarisPrivilege.TABLE_ADD_SORT_ORDER)
+        .shouldPassWith(PolarisPrivilege.TABLE_SET_DEFAULT_SORT_ORDER)
+        .shouldPassWith(PolarisPrivilege.TABLE_ADD_SNAPSHOT)
+        .shouldPassWith(PolarisPrivilege.TABLE_SET_SNAPSHOT_REF)
+        .shouldPassWith(PolarisPrivilege.TABLE_REMOVE_SNAPSHOTS)
+        .shouldPassWith(PolarisPrivilege.TABLE_REMOVE_SNAPSHOT_REF)
+        .shouldPassWith(PolarisPrivilege.TABLE_SET_LOCATION)
+        .shouldPassWith(PolarisPrivilege.TABLE_SET_PROPERTIES)
+        .shouldPassWith(PolarisPrivilege.TABLE_REMOVE_PROPERTIES)
+        .shouldPassWith(PolarisPrivilege.TABLE_SET_STATISTICS)
+        .shouldPassWith(PolarisPrivilege.TABLE_REMOVE_STATISTICS)
+        .shouldPassWith(PolarisPrivilege.TABLE_REMOVE_PARTITION_SPECS)
         .createTests();
   }
 
@@ -151,7 +170,11 @@ public class PolarisGenericTableCatalogHandlerAuthzTest extends PolarisAuthzTest
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE2))
                     .createGenericTable(
-                        TABLE_NS1_1_GENERIC, "format", "file:///temp/", "doc", Map.of()))
+                        TABLE_NS1_1_GENERIC,
+                        "format",
+                        "file:///tmp/authz/ns1/layer1_table_generic",
+                        "doc",
+                        Map.of()))
         .shouldPassWith(PolarisPrivilege.TABLE_DROP)
         .shouldPassWith(PolarisPrivilege.TABLE_FULL_METADATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
@@ -203,7 +226,11 @@ public class PolarisGenericTableCatalogHandlerAuthzTest extends PolarisAuthzTest
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE2))
                     .createGenericTable(
-                        TABLE_NS1_1_GENERIC, "format", "file:///temp/", "doc", Map.of()))
+                        TABLE_NS1_1_GENERIC,
+                        "format",
+                        "file:///tmp/authz/ns1/layer1_table_generic",
+                        "doc",
+                        Map.of()))
         .shouldPassWith(PolarisPrivilege.TABLE_DROP)
         .shouldPassWith(PolarisPrivilege.TABLE_FULL_METADATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)

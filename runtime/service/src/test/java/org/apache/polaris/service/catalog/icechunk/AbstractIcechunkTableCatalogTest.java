@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.apache.iceberg.CatalogProperties;
 import org.apache.iceberg.Schema;
@@ -52,6 +53,8 @@ import org.apache.polaris.core.PolarisDiagnostics;
 import org.apache.polaris.core.admin.model.AwsStorageConfigInfo;
 import org.apache.polaris.core.admin.model.CreateCatalogRequest;
 import org.apache.polaris.core.admin.model.StorageConfigInfo;
+import org.apache.polaris.core.auth.AuthorizationDecision;
+import org.apache.polaris.core.auth.PolarisAuthorizableOperation;
 import org.apache.polaris.core.auth.PolarisAuthorizerImpl;
 import org.apache.polaris.core.auth.PolarisPrincipal;
 import org.apache.polaris.core.auth.PolarisPrincipalAttributes;
@@ -90,6 +93,7 @@ import org.apache.polaris.core.storage.aws.AwsStorageConfigurationInfo;
 import org.apache.polaris.core.storage.cache.StorageCredentialCache;
 import org.apache.polaris.service.admin.PolarisAdminService;
 import org.apache.polaris.service.admin.PolarisAdminServiceTestSupport;
+import org.apache.polaris.service.auth.oidc.TestPolarisAuthorizer;
 import org.apache.polaris.service.catalog.PolarisPassthroughResolutionView;
 import org.apache.polaris.service.catalog.common.LocationOverlapValidator;
 import org.apache.polaris.service.catalog.generic.PolarisGenericTableCatalog;
@@ -716,6 +720,65 @@ public abstract class AbstractIcechunkTableCatalogTest {
             TableIdentifier.of(NS, "repo-other"), NS_LOCATION + "repo-other", Map.of());
 
     assertThat(sibling.getBaseLocation()).isEqualTo(NS_LOCATION + "repo-other/");
+  }
+
+  @Test
+  public void testNamespaceWithSameNameStillConflictsWithIcechunkLocation() {
+    icebergCatalog.createNamespace(Namespace.of("ns", TABLE.name()));
+
+    assertThatThrownBy(
+            () -> icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of()))
+        .isInstanceOf(ForbiddenException.class)
+        .hasMessageContaining("conflicts with existing table or namespace");
+    assertIcechunkTableDoesNotExist(TABLE);
+  }
+
+  @Test
+  public void testExternalAuthorizerResolvesIcechunkOperations() {
+    TestPolarisAuthorizer authorizer = new TestPolarisAuthorizer();
+    PolarisPrincipal externalPrincipal =
+        PolarisPrincipal.of(
+            "external-user",
+            ImmutableAttributeMap.builder()
+                .put(PolarisPrincipalAttributes.EXTERNAL_PRINCIPAL_ATTRIBUTE_KEY, true)
+                .build(),
+            Set.of());
+    Supplier<IcechunkTableCatalogHandler> handlers =
+        () ->
+            ImmutableIcechunkTableCatalogHandler.builder()
+                .from(newHandler(CATALOG_NAME))
+                .polarisPrincipal(externalPrincipal)
+                .authorizer(authorizer)
+                .build();
+
+    assertThat(
+            handlers
+                .get()
+                .createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of(), false, Optional.empty())
+                .getTable()
+                .getLocation())
+        .isEqualTo(NS_LOCATION + "repo/");
+    assertThat(handlers.get().listIcechunkTables(NS, null, null).getIdentifiers())
+        .containsExactly(TABLE);
+    assertThat(
+            handlers
+                .get()
+                .loadIcechunkTable(TABLE, false, IcechunkTableAccessMode.READ, Optional.empty())
+                .getTable()
+                .getName())
+        .isEqualTo(TABLE.name());
+
+    authorizer.setDecision(
+        PolarisAuthorizableOperation.LOAD_TABLE, AuthorizationDecision.deny("load denied"));
+    assertThatThrownBy(
+            () ->
+                handlers
+                    .get()
+                    .loadIcechunkTable(
+                        TABLE, false, IcechunkTableAccessMode.READ, Optional.empty()))
+        .isInstanceOf(ForbiddenException.class);
+    handlers.get().dropIcechunkTable(TABLE);
+    assertIcechunkTableDoesNotExist(TABLE);
   }
 
   @Test

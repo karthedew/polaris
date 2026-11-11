@@ -119,7 +119,7 @@ public class IcechunkTableCatalog {
     // Validate against the namespace path: the allowed locations and, unless unstructured table
     // locations are allowed, the namespace location as the structural parent.
     CatalogUtils.validateLocationsForTableLike(
-        realmConfig, tableIdentifier, Set.of(normalizedLocation), resolvedParent);
+        realmConfig, tableIdentifier, Set.of(normalizedLocation), resolvedParent.getRawFullPath());
 
     List<PolarisEntity> parentPath = resolvedParent.getRawFullPath();
     long parentId = resolvedParent.getRawLeafEntity().getId();
