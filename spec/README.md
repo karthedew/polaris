@@ -44,8 +44,8 @@ Apache Polaris provides the following OpenAPI specifications:
         - [generic-tables-api.yaml](polaris-catalog-apis/generic-tables-api.yaml) - Contains the specification for
           the Generic Tables API.
 
-        - [icechunk-tables-api.yaml](polaris-catalog-apis/icechunk-tables-api.yaml) - Contains the specification for
-          the Icechunk Tables API.
+        - [icechunk-repositories-api.yaml](polaris-catalog-apis/icechunk-repositories-api.yaml) - Contains the specification for
+          the Icechunk Repository API.
 
         - [notifications-api.yaml](polaris-catalog-apis/notifications-api.yaml) - Contains the specification for
           the Notifications API.
@@ -89,4 +89,3 @@ still allow all tests to pass. You can regenerate the Python client by running:
 make client-regenerate
 ```
 For more context, see [PR #2192](https://github.com/apache/polaris/pull/2192).
-

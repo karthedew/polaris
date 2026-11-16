@@ -31,19 +31,19 @@ import org.apache.polaris.core.entity.PolarisEntityType;
 import org.apache.polaris.core.entity.PolarisEntityUtils;
 import org.jspecify.annotations.Nullable;
 
-/** A catalog table backed by one Icechunk repository, whose contents are managed by Icechunk. */
-public class IcechunkTableEntity extends TableLikeEntity {
+/** A catalog registration of one Icechunk repository, whose contents are managed by Icechunk. */
+public class IcechunkRepositoryEntity extends TableLikeEntity {
 
-  public IcechunkTableEntity(PolarisBaseEntity sourceEntity) {
+  public IcechunkRepositoryEntity(PolarisBaseEntity sourceEntity) {
     super(sourceEntity);
     Preconditions.checkState(
-        getSubType() == PolarisEntitySubType.ICECHUNK_TABLE,
+        getSubType() == PolarisEntitySubType.ICECHUNK_REPOSITORY,
         "Invalid entity sub type: %s",
         getSubType());
   }
 
-  public static @Nullable IcechunkTableEntity of(@Nullable PolarisBaseEntity sourceEntity) {
-    return sourceEntity == null ? null : new IcechunkTableEntity(sourceEntity);
+  public static @Nullable IcechunkRepositoryEntity of(@Nullable PolarisBaseEntity sourceEntity) {
+    return sourceEntity == null ? null : new IcechunkRepositoryEntity(sourceEntity);
   }
 
   @Override
@@ -52,19 +52,19 @@ public class IcechunkTableEntity extends TableLikeEntity {
     return getPropertiesAsMap().get(PolarisEntityConstants.ENTITY_BASE_LOCATION);
   }
 
-  public static class Builder extends PolarisEntity.BaseBuilder<IcechunkTableEntity, Builder> {
+  public static class Builder extends PolarisEntity.BaseBuilder<IcechunkRepositoryEntity, Builder> {
 
     public Builder(TableIdentifier identifier) {
       setType(PolarisEntityType.TABLE_LIKE);
-      setSubType(PolarisEntitySubType.ICECHUNK_TABLE);
-      setTableIdentifier(identifier);
+      setSubType(PolarisEntitySubType.ICECHUNK_REPOSITORY);
+      setRepositoryIdentifier(identifier);
     }
 
-    public Builder(IcechunkTableEntity original) {
+    public Builder(IcechunkRepositoryEntity original) {
       super(original);
     }
 
-    public Builder setTableIdentifier(TableIdentifier identifier) {
+    public Builder setRepositoryIdentifier(TableIdentifier identifier) {
       Namespace namespace = identifier.namespace();
       if (namespace.isEmpty()) {
         internalProperties.remove(NamespaceEntity.PARENT_NAMESPACE_KEY);
@@ -82,8 +82,8 @@ public class IcechunkTableEntity extends TableLikeEntity {
     }
 
     @Override
-    public IcechunkTableEntity build() {
-      return new IcechunkTableEntity(buildBase());
+    public IcechunkRepositoryEntity build() {
+      return new IcechunkRepositoryEntity(buildBase());
     }
   }
 }

@@ -556,13 +556,13 @@ public class FeatureConfiguration<T> extends PolarisConfiguration<T> {
           .defaultValue(true)
           .buildFeatureConfiguration();
 
-  public static final FeatureConfiguration<Boolean> ENABLE_ICECHUNK_TABLES =
+  public static final FeatureConfiguration<Boolean> ENABLE_ICECHUNK_REPOSITORIES =
       PolarisConfiguration.<Boolean>builder()
-          .key("ENABLE_ICECHUNK_TABLES")
+          .key("ENABLE_ICECHUNK_REPOSITORIES")
           .description(
-              "If true, the Icechunk table endpoints are enabled. Enable this only after every"
+              "If true, the Icechunk repository endpoints are enabled. Enable this only after every"
                   + " Polaris node that shares the metastore runs a version that supports Icechunk"
-                  + " table entities.")
+                  + " repository entities.")
           .defaultValue(false)
           .buildFeatureConfiguration();
 
@@ -731,7 +731,7 @@ public class FeatureConfiguration<T> extends PolarisConfiguration<T> {
           .key("OPTIMIZED_SIBLING_CHECK")
           .description(
               "When set, Polaris uses an index to check overlap against base locations of Iceberg "
-                  + "tables and views, Icechunk tables, and namespaces across the catalog. If ALLOW_UNSTRUCTURED_TABLE_LOCATION "
+                  + "tables and views, Icechunk repositories, and namespaces across the catalog. If ALLOW_UNSTRUCTURED_TABLE_LOCATION "
                   + "is enabled (or the catalog is external), siblings are still listed when the index "
                   + "finds no conflict, to check sibling tables' write.data.path and "
                   + "write.metadata.path properties. "

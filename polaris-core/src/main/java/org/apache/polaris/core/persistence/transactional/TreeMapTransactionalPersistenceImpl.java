@@ -656,7 +656,7 @@ public class TreeMapTransactionalPersistenceImpl extends AbstractTransactionalPe
     if (entity.getType() == PolarisEntityType.TABLE_LIKE) {
       if (entity.getSubType() == PolarisEntitySubType.ICEBERG_TABLE
           || entity.getSubType() == PolarisEntitySubType.ICEBERG_VIEW
-          || entity.getSubType() == PolarisEntitySubType.ICECHUNK_TABLE) {
+          || entity.getSubType() == PolarisEntitySubType.ICECHUNK_REPOSITORY) {
         return Optional.ofNullable(
             StorageLocation.of(
                     entity.getPropertiesAsMap().get(PolarisEntityConstants.ENTITY_BASE_LOCATION))

@@ -48,7 +48,7 @@ import org.apache.polaris.core.collection.ImmutableAttributeMap;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
 import org.apache.polaris.core.entity.PolarisPrivilege;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.service.Profiles;
 import org.apache.polaris.service.catalog.AccessDelegationMode;
 import org.apache.polaris.service.catalog.iceberg.IcebergCatalogHandlerFactory;
@@ -60,7 +60,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 @QuarkusTest
 @TestProfile(Profiles.PolarisAuthzBaseProfile.class)
-class IcechunkTableGrantAuthzTest extends PolarisAuthzTestBase {
+class IcechunkRepositoryGrantAuthzTest extends PolarisAuthzTestBase {
   private static final TableIdentifier TABLE = TableIdentifier.of(NS1, "icechunk");
   private static final TableIdentifier OTHER_TABLE = TableIdentifier.of(NS1, "other-icechunk");
 
@@ -79,7 +79,7 @@ class IcechunkTableGrantAuthzTest extends PolarisAuthzTestBase {
             .getEntity();
     for (TableIdentifier identifier : List.of(TABLE, OTHER_TABLE)) {
       var table =
-          new IcechunkTableEntity.Builder(identifier)
+          new IcechunkRepositoryEntity.Builder(identifier)
               .setId(metaStoreManager.generateNewEntityId(polarisContext).getId())
               .setCreateTimestamp(System.currentTimeMillis())
               .setCatalogId(catalogEntity.getId())
@@ -226,7 +226,7 @@ class IcechunkTableGrantAuthzTest extends PolarisAuthzTestBase {
   }
 
   @Test
-  void icebergRenameCannotReplaceIcechunkTable() throws Exception {
+  void icebergRenameCannotReplaceIcechunkRepository() throws Exception {
     // The caller may drop the source but lacks the privileges the destination namespace needs, so
     // only the same-name check that runs before authorization reports the conflict.
     assertSuccess(
@@ -254,7 +254,8 @@ class IcechunkTableGrantAuthzTest extends PolarisAuthzTestBase {
           RenameTableRequest.builder().withSource(TABLE_NS1_1).withDestination(TABLE).build();
       assertThatThrownBy(() -> handler.renameTable(request))
           .isInstanceOf(AlreadyExistsException.class)
-          .hasMessage("Cannot rename %s to %s. Icechunk table already exists", TABLE_NS1_1, TABLE);
+          .hasMessage(
+              "Cannot rename %s to %s. Icechunk repository already exists", TABLE_NS1_1, TABLE);
     }
     assertThat(
             metaStoreManager.listFullEntitiesAll(
@@ -267,8 +268,8 @@ class IcechunkTableGrantAuthzTest extends PolarisAuthzTestBase {
 
   @ParameterizedTest
   @CsvSource({
-    "icechunk, Icechunk table, false",
-    "icechunk, Icechunk table, true",
+    "icechunk, Icechunk repository, false",
+    "icechunk, Icechunk repository, true",
     "layer1_table_generic, Generic table, false",
     "layer1_table_generic, Generic table, true"
   })

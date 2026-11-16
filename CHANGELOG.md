@@ -54,10 +54,10 @@ request adding CHANGELOG notes for breaking (!) changes and possibly other secti
 
 ### Upgrade notes
 
-- Icechunk tables are persisted with entity subtype code `5` and NoSQL object type `ic-t`. No
-  relational (JDBC) schema migration is required. Older versions do not recognize these records:
-  upgrade all nodes that share a metastore before enabling `ENABLE_ICECHUNK_TABLES`, and do not roll
-  back to a version without Icechunk table support once Icechunk tables exist.
+- Icechunk repositories are persisted with entity subtype code `5` and NoSQL object type `ic-t`. No
+  relational (JDBC) schema migration is required. Versions without Icechunk entity support do not recognize these records:
+  upgrade all nodes that share a metastore before enabling `ENABLE_ICECHUNK_REPOSITORIES`, and do not roll
+  back to a version without Icechunk repository support once Icechunk repositories exist.
 - BigLake Iceberg REST catalogs using GCP authentication are now validated on creation and update,
   including catalogs created before this release. A non-empty effective warehouse is required:
   `connectionConfigInfo.remoteCatalogName` takes precedence when non-null; otherwise the catalog's
@@ -118,6 +118,14 @@ request adding CHANGELOG notes for breaking (!) changes and possibly other secti
 
 ### Breaking changes
 
+- The experimental Icechunk Table API is renamed to the Icechunk Repository API without legacy
+  aliases. Replace `/icechunk-tables` with `/icechunk-repositories`, the `table` response wrapper
+  with `repository`, `ENABLE_ICECHUNK_TABLES` with `ENABLE_ICECHUNK_REPOSITORIES`, and
+  `Polaris-Icechunk-Table-Access-Delegation` with `Polaris-Icechunk-Repository-Access-Delegation`.
+  Credential refresh URLs, OpenAPI operation/model names, and Icechunk audit event names use
+  repository terminology too. Existing records retain entity type `7`, subtype `5`, NoSQL tag
+  `ic-t`, IDs, and locations; no data migration is required. Management grants remain `TABLE_*`.
+
 - Creating a Generic Table with an explicit, non-empty `base-location` now validates that
   location against the catalog's allowed locations and, unless `ALLOW_UNSTRUCTURED_TABLE_LOCATION`
   is enabled, the parent namespace location. Requests that previously stored disallowed locations
@@ -171,15 +179,15 @@ request adding CHANGELOG notes for breaking (!) changes and possibly other secti
 
 ### New Features
 
-- Icechunk Table API (beta): create, load, list, and drop Icechunk tables, each registering one
-  Icechunk repository by its root location, under `/api/catalog/polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables`.
-  With the `Polaris-Icechunk-Table-Access-Delegation: vended-credentials` header, and through a
+- Icechunk Repository API (beta): create, load, list, and drop Icechunk repositories, each registering one
+  Icechunk repository by its root location, under `/api/catalog/polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories`.
+  With the `Polaris-Icechunk-Repository-Access-Delegation: vended-credentials` header, and through a
   credentials endpoint, Polaris vends storage credentials scoped to the repository root (on Azure
   Blob endpoints and on ADLS without a hierarchical namespace, SAS tokens cover the whole
   container). Load and the credentials endpoint vend read and list access unless the client asks
   for `access-mode=read-write`, which requires `TABLE_WRITE_DATA`; create vends read-write
   credentials so that the client can initialize the repository. The API is disabled by default;
-  enable it with the `ENABLE_ICECHUNK_TABLES` feature flag.
+  enable it with the `ENABLE_ICECHUNK_REPOSITORIES` feature flag.
 - The `X-Iceberg-Access-Delegation` header now accepts `none`, as defined by the Iceberg REST
   specification, meaning the client can operate without delegated access. A request that includes
   `none`, alone or together with other values, is handled like a request without the header: the
@@ -205,7 +213,7 @@ request adding CHANGELOG notes for breaking (!) changes and possibly other secti
   considered, which allows renamed entities to be checked against the destination namespace only.
   Implementations must also ignore the entity itself, identified by its id, so that an already
   persisted entity does not conflict with its own location.
-- Implementations that override `hasOverlappingSiblings` must also treat `ICECHUNK_TABLE` entities
+- Implementations that override `hasOverlappingSiblings` must also treat `ICECHUNK_REPOSITORY` entities
   (subtype code `5`) as location-bearing and index their `location` property, as the JDBC, NoSQL,
   and in-memory metastores do.
 - Apache Iceberg has been upgraded to 1.12.0. The Java REST client now encodes spaces in namespace
@@ -400,7 +408,7 @@ request adding CHANGELOG notes for breaking (!) changes and possibly other secti
   selected. Other persistence backends no longer show the unused check. MongoDB deployments keep
   readiness monitoring without configuration changes.
 - Iceberg REST API: staging a table create under a name that an Iceberg view, a generic table, or
-  an Icechunk table already uses now fails with `409 Conflict` at stage time instead of succeeding
+  an Icechunk repository already uses now fails with `409 Conflict` at stage time instead of succeeding
   and failing only at commit. An idempotent table create (`Idempotency-Key`) under the name of a
   generic table now fails with `409 Conflict` instead of `500 Internal Server Error`.
 - Fixed an unbounded memory growth in the in-memory entity cache that could lead to out-of-memory

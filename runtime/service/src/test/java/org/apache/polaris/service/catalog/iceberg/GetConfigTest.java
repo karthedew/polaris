@@ -44,7 +44,7 @@ import org.apache.polaris.core.auth.AuthorizationState;
 import org.apache.polaris.core.auth.PolarisAuthorizableOperation;
 import org.apache.polaris.core.auth.PolarisAuthorizer;
 import org.apache.polaris.core.rest.GenericTableEndpoints;
-import org.apache.polaris.core.rest.IcechunkTableEndpoints;
+import org.apache.polaris.core.rest.IcechunkRepositoryEndpoints;
 import org.apache.polaris.service.TestServices;
 import org.apache.polaris.service.catalog.policy.PolicyEndpoints;
 import org.junit.jupiter.api.Test;
@@ -67,31 +67,39 @@ public class GetConfigTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  public void testGetConfigAdvertisesIcechunkTableEndpointsOnlyWhenEnabled(
-      boolean enableIcechunkTables) {
+  public void testGetConfigAdvertisesIcechunkRepositoryEndpointsOnlyWhenEnabled(
+      boolean enableIcechunkRepositories) {
     ConfigResponse configResponse =
-        getConfig(Map.of("ENABLE_ICECHUNK_TABLES", enableIcechunkTables));
+        getConfig(Map.of("ENABLE_ICECHUNK_REPOSITORIES", enableIcechunkRepositories));
 
-    if (enableIcechunkTables) {
+    if (enableIcechunkRepositories) {
       assertThat(configResponse.endpoints())
-          .containsAll(IcechunkTableEndpoints.ICECHUNK_TABLE_ENDPOINTS)
+          .containsAll(IcechunkRepositoryEndpoints.ICECHUNK_REPOSITORY_ENDPOINTS)
           .containsSubsequence(
               GenericTableEndpoints.V1_CREATE_GENERIC_TABLE,
-              IcechunkTableEndpoints.V1_CREATE_ICECHUNK_TABLE,
+              IcechunkRepositoryEndpoints.V1_CREATE_ICECHUNK_REPOSITORY,
               PolicyEndpoints.V1_CREATE_POLICY);
     } else {
       assertThat(configResponse.endpoints())
-          .doesNotContainAnyElementsOf(IcechunkTableEndpoints.ICECHUNK_TABLE_ENDPOINTS);
+          .doesNotContainAnyElementsOf(IcechunkRepositoryEndpoints.ICECHUNK_REPOSITORY_ENDPOINTS);
     }
   }
 
   @Test
-  public void testGetConfigDoesNotAdvertiseIcechunkTableEndpointsByDefault() {
-    // ENABLE_ICECHUNK_TABLES is not set, so its default applies.
+  public void testGetConfigDoesNotAdvertiseIcechunkRepositoryEndpointsByDefault() {
+    // ENABLE_ICECHUNK_REPOSITORIES is not set, so its default applies.
     ConfigResponse configResponse = getConfig(Map.of());
 
     assertThat(configResponse.endpoints())
-        .doesNotContainAnyElementsOf(IcechunkTableEndpoints.ICECHUNK_TABLE_ENDPOINTS);
+        .doesNotContainAnyElementsOf(IcechunkRepositoryEndpoints.ICECHUNK_REPOSITORY_ENDPOINTS);
+  }
+
+  @Test
+  public void testLegacyIcechunkFeatureFlagDoesNotEnableRepositoryEndpoints() {
+    ConfigResponse configResponse = getConfig(Map.of("ENABLE_ICECHUNK_TABLES", true));
+
+    assertThat(configResponse.endpoints())
+        .doesNotContainAnyElementsOf(IcechunkRepositoryEndpoints.ICECHUNK_REPOSITORY_ENDPOINTS);
   }
 
   @Test

@@ -399,12 +399,12 @@ public interface BasePersistence extends PolicyMappingPersistence {
 
   /**
    * Check whether the base location of the specified location-bearing entity (an Iceberg table or
-   * view, an Icechunk table, or a namespace) overlaps the base location of another entity in the
-   * same catalog.
+   * view, an Icechunk repository, or a namespace) overlaps the base location of another entity in
+   * the same catalog.
    *
    * <p>Despite the name, implementations do not limit the search to siblings under the same parent.
    * They consider every location-bearing table-like entity (Iceberg tables and views, and Icechunk
-   * tables) and every namespace in the catalog whose base location contains, equals, or is
+   * repositories) and every namespace in the catalog whose base location contains, equals, or is
    * contained by the entity's base location. This is the check behind {@code
    * OPTIMIZED_SIBLING_CHECK}; when unstructured table locations are allowed or the catalog is
    * external, it is supplemented by list-based validation of entities directly under the same

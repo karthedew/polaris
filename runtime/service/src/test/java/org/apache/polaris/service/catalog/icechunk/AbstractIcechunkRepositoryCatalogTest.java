@@ -70,7 +70,7 @@ import org.apache.polaris.core.entity.PolarisEntityConstants;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisPrivilege;
 import org.apache.polaris.core.entity.PrincipalEntity;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.identity.provider.ServiceIdentityProvider;
 import org.apache.polaris.core.persistence.PolarisMetaStoreManager;
 import org.apache.polaris.core.persistence.PolarisResolvedPathWrapper;
@@ -123,7 +123,7 @@ import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
 import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
 import software.amazon.awssdk.services.sts.model.Credentials;
 
-public abstract class AbstractIcechunkTableCatalogTest {
+public abstract class AbstractIcechunkRepositoryCatalogTest {
 
   protected static final Namespace NS = Namespace.of("ns");
   protected static final TableIdentifier TABLE = TableIdentifier.of(NS, "repo");
@@ -134,7 +134,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
   private static final String STORAGE_LOCATION = "s3://my-bucket/path/to/data";
   private static final String NS_LOCATION = STORAGE_LOCATION + "/ns/";
   private static final String EXTERNAL_CATALOG_MESSAGE =
-      "Icechunk tables are not supported in external catalogs";
+      "Icechunk repositories are not supported in external catalogs";
 
   protected static final Schema SCHEMA =
       new Schema(
@@ -156,7 +156,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
   @Inject FileIOFactory fileIOFactory;
   @Inject PolarisPrincipalHolder polarisPrincipalHolder;
 
-  private IcechunkTableCatalog icechunkTableCatalog;
+  private IcechunkRepositoryCatalog icechunkRepositoryCatalog;
   private LocalIcebergCatalog icebergCatalog;
   private PolarisGenericTableCatalog genericTableCatalog;
   private String realmName;
@@ -244,7 +244,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
         new PolarisGenericTableCatalog(
             metaStoreManager, polarisContext, passthroughView(CATALOG_NAME));
     genericTableCatalog.initialize(CATALOG_NAME, Map.of());
-    icechunkTableCatalog = newIcechunkTableCatalog(CATALOG_NAME);
+    icechunkRepositoryCatalog = newIcechunkRepositoryCatalog(CATALOG_NAME);
     icebergCatalog.createNamespace(NS);
   }
 
@@ -301,19 +301,19 @@ public abstract class AbstractIcechunkTableCatalogTest {
     return catalog;
   }
 
-  private IcechunkTableCatalog newIcechunkTableCatalog(String catalogName) {
-    return newIcechunkTableCatalog(catalogName, metaStoreManager);
+  private IcechunkRepositoryCatalog newIcechunkRepositoryCatalog(String catalogName) {
+    return newIcechunkRepositoryCatalog(catalogName, metaStoreManager);
   }
 
-  private IcechunkTableCatalog newIcechunkTableCatalog(
+  private IcechunkRepositoryCatalog newIcechunkRepositoryCatalog(
       String catalogName, PolarisMetaStoreManager catalogMetaStoreManager) {
-    return newIcechunkTableCatalog(passthroughView(catalogName), catalogMetaStoreManager);
+    return newIcechunkRepositoryCatalog(passthroughView(catalogName), catalogMetaStoreManager);
   }
 
-  private IcechunkTableCatalog newIcechunkTableCatalog(
+  private IcechunkRepositoryCatalog newIcechunkRepositoryCatalog(
       PolarisResolutionManifestCatalogView resolvedEntityView,
       PolarisMetaStoreManager catalogMetaStoreManager) {
-    return new IcechunkTableCatalog(
+    return new IcechunkRepositoryCatalog(
         catalogMetaStoreManager,
         polarisContext,
         resolvedEntityView,
@@ -327,15 +327,15 @@ public abstract class AbstractIcechunkTableCatalogTest {
   }
 
   /** Creates a catalog with the given catalog properties, and namespace {@link #NS} in it. */
-  private IcechunkTableCatalog newCatalogWithNamespace(
+  private IcechunkRepositoryCatalog newCatalogWithNamespace(
       String catalogName, String location, Map<String, String> properties) {
     createCatalog(catalogName, "INTERNAL", location, properties);
     newIcebergCatalog(catalogName).createNamespace(NS);
-    return newIcechunkTableCatalog(catalogName);
+    return newIcechunkRepositoryCatalog(catalogName);
   }
 
-  private IcechunkTableCatalogHandler newHandler(String catalogName) {
-    return ImmutableIcechunkTableCatalogHandler.builder()
+  private IcechunkRepositoryCatalogHandler newHandler(String catalogName) {
+    return ImmutableIcechunkRepositoryCatalogHandler.builder()
         .catalogName(catalogName)
         .polarisPrincipal(authenticatedRoot)
         .callContext(callContext)
@@ -359,8 +359,8 @@ public abstract class AbstractIcechunkTableCatalogTest {
               .create();
       case GENERIC_TABLE ->
           genericTableCatalog.createGenericTable(identifier, "format", null, "doc", Map.of());
-      case ICECHUNK_TABLE ->
-          icechunkTableCatalog.createIcechunkTable(
+      case ICECHUNK_REPOSITORY ->
+          icechunkRepositoryCatalog.createIcechunkRepository(
               identifier, NS_LOCATION + identifier.name(), Map.of());
       default -> throw new IllegalArgumentException("Unexpected subtype: " + subType);
     }
@@ -374,23 +374,24 @@ public abstract class AbstractIcechunkTableCatalogTest {
         .getSubType();
   }
 
-  private void assertIcechunkTableDoesNotExist(TableIdentifier identifier) {
-    assertThatThrownBy(() -> icechunkTableCatalog.loadIcechunkTable(identifier))
+  private void assertIcechunkRepositoryDoesNotExist(TableIdentifier identifier) {
+    assertThatThrownBy(() -> icechunkRepositoryCatalog.loadIcechunkRepository(identifier))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", identifier);
+        .hasMessage("Icechunk repository does not exist: %s", identifier);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"repo", "repo/"})
-  public void testCreateIcechunkTableRoundTrip(String relativeLocation) {
+  public void testCreateIcechunkRepositoryRoundTrip(String relativeLocation) {
     Map<String, String> properties = Map.of("a", "b", "c", "d");
-    IcechunkTableEntity created =
-        icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + relativeLocation, properties);
+    IcechunkRepositoryEntity created =
+        icechunkRepositoryCatalog.createIcechunkRepository(
+            TABLE, NS_LOCATION + relativeLocation, properties);
 
-    IcechunkTableEntity loaded = icechunkTableCatalog.loadIcechunkTable(TABLE);
+    IcechunkRepositoryEntity loaded = icechunkRepositoryCatalog.loadIcechunkRepository(TABLE);
     assertThat(loaded.getId()).isEqualTo(created.getId());
     assertThat(loaded.getName()).isEqualTo(TABLE.name());
-    assertThat(loaded.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_TABLE);
+    assertThat(loaded.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_REPOSITORY);
     // The location is normalized to end with a slash.
     assertThat(loaded.getBaseLocation()).isEqualTo(NS_LOCATION + "repo/");
     assertThat(loaded.getPropertiesAsMap())
@@ -401,37 +402,42 @@ public abstract class AbstractIcechunkTableCatalogTest {
 
   @Test
   public void testLocationPropertyCannotReplaceValidatedLocation() {
-    IcechunkTableEntity created =
-        icechunkTableCatalog.createIcechunkTable(
+    IcechunkRepositoryEntity created =
+        icechunkRepositoryCatalog.createIcechunkRepository(
             TABLE,
             NS_LOCATION + "repo",
             Map.of(PolarisEntityConstants.ENTITY_BASE_LOCATION, "s3://other-bucket/repo/"));
 
     assertThat(created.getBaseLocation()).isEqualTo(NS_LOCATION + "repo/");
-    assertThat(icechunkTableCatalog.loadIcechunkTable(TABLE).getBaseLocation())
+    assertThat(icechunkRepositoryCatalog.loadIcechunkRepository(TABLE).getBaseLocation())
         .isEqualTo(NS_LOCATION + "repo/");
   }
 
   @Test
-  public void testDropIcechunkTable() {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
+  public void testDropIcechunkRepository() {
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
 
-    icechunkTableCatalog.dropIcechunkTable(TABLE);
+    icechunkRepositoryCatalog.dropIcechunkRepository(TABLE);
 
-    assertIcechunkTableDoesNotExist(TABLE);
-    assertThat(icechunkTableCatalog.listIcechunkTables(NS, PageToken.readEverything()).items())
+    assertIcechunkRepositoryDoesNotExist(TABLE);
+    assertThat(
+            icechunkRepositoryCatalog
+                .listIcechunkRepositories(NS, PageToken.readEverything())
+                .items())
         .isEmpty();
     // The location is free again.
     assertThatCode(
-            () -> icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of()))
+            () ->
+                icechunkRepositoryCatalog.createIcechunkRepository(
+                    TABLE, NS_LOCATION + "repo", Map.of()))
         .doesNotThrowAnyException();
   }
 
   @Test
   public void testDropDoesNotScheduleCleanupTask() {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
 
-    icechunkTableCatalog.dropIcechunkTable(TABLE);
+    icechunkRepositoryCatalog.dropIcechunkRepository(TABLE);
 
     assertThat(
             metaStoreManager
@@ -441,23 +447,23 @@ public abstract class AbstractIcechunkTableCatalogTest {
   }
 
   @Test
-  public void testLoadNonExistentIcechunkTable() {
-    assertIcechunkTableDoesNotExist(TABLE);
+  public void testLoadNonExistentIcechunkRepository() {
+    assertIcechunkRepositoryDoesNotExist(TABLE);
   }
 
   @Test
-  public void testDropNonExistentIcechunkTable() {
-    assertThatThrownBy(() -> icechunkTableCatalog.dropIcechunkTable(TABLE))
+  public void testDropNonExistentIcechunkRepository() {
+    assertThatThrownBy(() -> icechunkRepositoryCatalog.dropIcechunkRepository(TABLE))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", TABLE);
+        .hasMessage("Icechunk repository does not exist: %s", TABLE);
   }
 
   @Test
-  public void testDropIcechunkTableInNonExistentNamespace() {
+  public void testDropIcechunkRepositoryInNonExistentNamespace() {
     TableIdentifier identifier = TableIdentifier.of("missing", "repo");
-    assertThatThrownBy(() -> icechunkTableCatalog.dropIcechunkTable(identifier))
+    assertThatThrownBy(() -> icechunkRepositoryCatalog.dropIcechunkRepository(identifier))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", identifier);
+        .hasMessage("Icechunk repository does not exist: %s", identifier);
   }
 
   @ParameterizedTest
@@ -467,10 +473,10 @@ public abstract class AbstractIcechunkTableCatalogTest {
   public void testLoadAndDropIgnoreOtherTableLikeEntities(PolarisEntitySubType subType) {
     createTableLike(subType, TABLE);
 
-    assertIcechunkTableDoesNotExist(TABLE);
-    assertThatThrownBy(() -> icechunkTableCatalog.dropIcechunkTable(TABLE))
+    assertIcechunkRepositoryDoesNotExist(TABLE);
+    assertThatThrownBy(() -> icechunkRepositoryCatalog.dropIcechunkRepository(TABLE))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", TABLE);
+        .hasMessage("Icechunk repository does not exist: %s", TABLE);
     assertThat(tableLikeSubType(TABLE)).isEqualTo(subType);
   }
 
@@ -479,7 +485,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
     "ICEBERG_TABLE, Table",
     "ICEBERG_VIEW, View",
     "GENERIC_TABLE, Generic table",
-    "ICECHUNK_TABLE, Icechunk table"
+    "ICECHUNK_REPOSITORY, Icechunk repository"
   })
   public void testCreateRejectsExistingTableLikeEntity(PolarisEntitySubType subType, String label) {
     createTableLike(subType, TABLE);
@@ -488,7 +494,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
     // the allowed locations.
     assertThatThrownBy(
             () ->
-                icechunkTableCatalog.createIcechunkTable(
+                icechunkRepositoryCatalog.createIcechunkRepository(
                     TABLE, "s3://other-bucket/ns/repo", Map.of()))
         .isInstanceOf(AlreadyExistsException.class)
         .hasMessage("%s already exists: %s", label, TABLE);
@@ -505,9 +511,11 @@ public abstract class AbstractIcechunkTableCatalogTest {
                 PolarisEntitySubType.GENERIC_TABLE.getCode()))
         .when(concurrentlyCreated)
         .createEntityIfNotExists(Mockito.any(), Mockito.any(), Mockito.any());
-    IcechunkTableCatalog catalog = newIcechunkTableCatalog(CATALOG_NAME, concurrentlyCreated);
+    IcechunkRepositoryCatalog catalog =
+        newIcechunkRepositoryCatalog(CATALOG_NAME, concurrentlyCreated);
 
-    assertThatThrownBy(() -> catalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of()))
+    assertThatThrownBy(
+            () -> catalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of()))
         .isInstanceOf(AlreadyExistsException.class)
         .hasMessage("Generic table already exists: %s", TABLE);
   }
@@ -516,19 +524,19 @@ public abstract class AbstractIcechunkTableCatalogTest {
   @EnumSource(
       value = BaseResult.ReturnStatus.class,
       names = {"ENTITY_NOT_FOUND", "CATALOG_PATH_CANNOT_BE_RESOLVED"})
-  public void testDropIcechunkTableDisappearsAfterResolution(BaseResult.ReturnStatus status) {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
+  public void testDropIcechunkRepositoryDisappearsAfterResolution(BaseResult.ReturnStatus status) {
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
 
-    // Resolve the existing table normally, then simulate a concurrent deletion at persistence.
-    IcechunkTableCatalog catalog =
-        newIcechunkTableCatalog(CATALOG_NAME, failingDrop(new DropEntityResult(status, "x")));
+    // Resolve the existing repository normally, then simulate a concurrent deletion at persistence.
+    IcechunkRepositoryCatalog catalog =
+        newIcechunkRepositoryCatalog(CATALOG_NAME, failingDrop(new DropEntityResult(status, "x")));
 
-    assertThatThrownBy(() -> catalog.dropIcechunkTable(TABLE))
+    assertThatThrownBy(() -> catalog.dropIcechunkRepository(TABLE))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", TABLE);
+        .hasMessage("Icechunk repository does not exist: %s", TABLE);
   }
 
-  static Stream<Arguments> testDropIcechunkTableFailureIsNeverSilent() {
+  static Stream<Arguments> testDropIcechunkRepositoryFailureIsNeverSilent() {
     return Stream.of(
         Arguments.of(BaseResult.ReturnStatus.ENTITY_UNDROPPABLE, ForbiddenException.class),
         Arguments.of(
@@ -538,17 +546,17 @@ public abstract class AbstractIcechunkTableCatalogTest {
 
   @ParameterizedTest
   @MethodSource
-  public void testDropIcechunkTableFailureIsNeverSilent(
+  public void testDropIcechunkRepositoryFailureIsNeverSilent(
       BaseResult.ReturnStatus status, Class<? extends RuntimeException> expectedException) {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
 
-    IcechunkTableCatalog catalog =
-        newIcechunkTableCatalog(CATALOG_NAME, failingDrop(new DropEntityResult(status, "x")));
+    IcechunkRepositoryCatalog catalog =
+        newIcechunkRepositoryCatalog(CATALOG_NAME, failingDrop(new DropEntityResult(status, "x")));
 
-    assertThatThrownBy(() -> catalog.dropIcechunkTable(TABLE))
+    assertThatThrownBy(() -> catalog.dropIcechunkRepository(TABLE))
         .isInstanceOf(expectedException)
         .hasMessageContaining(TABLE.toString());
-    assertThat(icechunkTableCatalog.loadIcechunkTable(TABLE)).isNotNull();
+    assertThat(icechunkRepositoryCatalog.loadIcechunkRepository(TABLE)).isNotNull();
   }
 
   private PolarisMetaStoreManager failingDrop(DropEntityResult result) {
@@ -561,37 +569,39 @@ public abstract class AbstractIcechunkTableCatalogTest {
   }
 
   @Test
-  public void testLoadAndDropUseTheResolvedTable() {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
-    // Resolve the table as the handler does for authorization. The passthrough view cannot be used
+  public void testLoadAndDropUseTheResolvedRepository() {
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
+    // Resolve the repository as the handler does for authorization. The passthrough view cannot be
+    // used
     // here: it resolves every path again.
     PolarisResolutionManifest manifest =
         resolutionManifestFactory.createResolutionManifest(authenticatedRoot, CATALOG_NAME);
     manifest.addPassthroughPath(new ResolverPath(ResolvedPathKey.ofTableLike(TABLE), true));
     assertThat(manifest.resolveAll().getStatus()).isEqualTo(ResolverStatus.StatusEnum.SUCCESS);
-    IcechunkTableCatalog resolvedCatalog = newIcechunkTableCatalog(manifest, metaStoreManager);
+    IcechunkRepositoryCatalog resolvedCatalog =
+        newIcechunkRepositoryCatalog(manifest, metaStoreManager);
 
-    // Another request replaces the table after this one resolved it.
-    icechunkTableCatalog.dropIcechunkTable(TABLE);
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo2", Map.of());
+    // Another request replaces the repository after this one resolved it.
+    icechunkRepositoryCatalog.dropIcechunkRepository(TABLE);
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo2", Map.of());
 
-    assertThat(resolvedCatalog.loadIcechunkTable(TABLE).getBaseLocation())
+    assertThat(resolvedCatalog.loadIcechunkRepository(TABLE).getBaseLocation())
         .isEqualTo(NS_LOCATION + "repo/");
-    assertThatThrownBy(() -> resolvedCatalog.dropIcechunkTable(TABLE))
+    assertThatThrownBy(() -> resolvedCatalog.dropIcechunkRepository(TABLE))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", TABLE);
-    assertThat(icechunkTableCatalog.loadIcechunkTable(TABLE).getBaseLocation())
+        .hasMessage("Icechunk repository does not exist: %s", TABLE);
+    assertThat(icechunkRepositoryCatalog.loadIcechunkRepository(TABLE).getBaseLocation())
         .isEqualTo(NS_LOCATION + "repo2/");
   }
 
   @Test
-  public void testListIcechunkTablesExcludesOtherTableLikeEntities() {
-    List<TableIdentifier> icechunkTables = new ArrayList<>();
+  public void testListIcechunkRepositoriesExcludesOtherTableLikeEntities() {
+    List<TableIdentifier> icechunkRepositories = new ArrayList<>();
     for (int i = 0; i < 3; i++) {
       TableIdentifier identifier = TableIdentifier.of(NS, "repo" + i);
-      icechunkTableCatalog.createIcechunkTable(
+      icechunkRepositoryCatalog.createIcechunkRepository(
           identifier, NS_LOCATION + identifier.name(), Map.of());
-      icechunkTables.add(identifier);
+      icechunkRepositories.add(identifier);
     }
     TableIdentifier icebergTable = TableIdentifier.of(NS, "table");
     TableIdentifier icebergView = TableIdentifier.of(NS, "view");
@@ -600,9 +610,12 @@ public abstract class AbstractIcechunkTableCatalogTest {
     createTableLike(PolarisEntitySubType.ICEBERG_VIEW, icebergView);
     createTableLike(PolarisEntitySubType.GENERIC_TABLE, genericTable);
 
-    assertThat(icechunkTableCatalog.listIcechunkTables(NS, PageToken.readEverything()).items())
-        .containsExactlyInAnyOrderElementsOf(icechunkTables);
-    // Icechunk tables stay out of the other lists.
+    assertThat(
+            icechunkRepositoryCatalog
+                .listIcechunkRepositories(NS, PageToken.readEverything())
+                .items())
+        .containsExactlyInAnyOrderElementsOf(icechunkRepositories);
+    // Icechunk repositories stay out of the other lists.
     assertThat(icebergCatalog.listTables(NS)).containsExactly(icebergTable);
     assertThat(icebergCatalog.listViews(NS)).containsExactly(icebergView);
     assertThat(genericTableCatalog.listGenericTables(NS, PageToken.readEverything()).items())
@@ -610,41 +623,44 @@ public abstract class AbstractIcechunkTableCatalogTest {
   }
 
   @Test
-  public void testPaginatedListIcechunkTables() {
-    List<TableIdentifier> icechunkTables = new ArrayList<>();
+  public void testPaginatedListIcechunkRepositories() {
+    List<TableIdentifier> icechunkRepositories = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
       TableIdentifier identifier = TableIdentifier.of(NS, "repo" + i);
-      icechunkTableCatalog.createIcechunkTable(
+      icechunkRepositoryCatalog.createIcechunkRepository(
           identifier, NS_LOCATION + identifier.name(), Map.of());
-      icechunkTables.add(identifier);
+      icechunkRepositories.add(identifier);
     }
 
     // List without pagination
-    assertThat(icechunkTableCatalog.listIcechunkTables(NS, PageToken.readEverything()).items())
+    assertThat(
+            icechunkRepositoryCatalog
+                .listIcechunkRepositories(NS, PageToken.readEverything())
+                .items())
         .hasSize(5);
 
     // List with a limit
     Page<TableIdentifier> result1 =
-        icechunkTableCatalog.listIcechunkTables(NS, PageToken.fromLimit(2));
+        icechunkRepositoryCatalog.listIcechunkRepositories(NS, PageToken.fromLimit(2));
     assertThat(result1.items()).hasSize(2);
     assertThat(result1.encodedResponseToken()).isNotNull().isNotEmpty();
 
     // List using previous token
     Page<TableIdentifier> result2 =
-        icechunkTableCatalog.listIcechunkTables(NS, nextRequest(result1));
+        icechunkRepositoryCatalog.listIcechunkRepositories(NS, nextRequest(result1));
     assertThat(result2.items()).hasSize(2);
     assertThat(result2.encodedResponseToken()).isNotNull().isNotEmpty();
 
     // List using the final token
     Page<TableIdentifier> result3 =
-        icechunkTableCatalog.listIcechunkTables(NS, nextRequest(result2));
+        icechunkRepositoryCatalog.listIcechunkRepositories(NS, nextRequest(result2));
     assertThat(result3.items()).hasSize(1);
     assertThat(result3.encodedResponseToken()).isNull();
 
     List<TableIdentifier> allPages = new ArrayList<>(result1.items());
     allPages.addAll(result2.items());
     allPages.addAll(result3.items());
-    assertThat(allPages).containsExactlyInAnyOrderElementsOf(icechunkTables);
+    assertThat(allPages).containsExactlyInAnyOrderElementsOf(icechunkRepositories);
   }
 
   private static PageToken nextRequest(Page<?> previousPage) {
@@ -652,10 +668,10 @@ public abstract class AbstractIcechunkTableCatalogTest {
   }
 
   @Test
-  public void testListIcechunkTablesInNonExistentNamespace() {
+  public void testListIcechunkRepositoriesInNonExistentNamespace() {
     assertThatThrownBy(
             () ->
-                icechunkTableCatalog.listIcechunkTables(
+                icechunkRepositoryCatalog.listIcechunkRepositories(
                     Namespace.of("missing"), PageToken.readEverything()))
         .isInstanceOf(NoSuchNamespaceException.class)
         .hasMessage("Namespace does not exist: missing");
@@ -674,19 +690,20 @@ public abstract class AbstractIcechunkTableCatalogTest {
     "s3://my-bucket/path/to/data/ns/, conflicts with existing table or namespace"
   })
   public void testCreateRejectsForbiddenLocation(String location, String message) {
-    assertThatThrownBy(() -> icechunkTableCatalog.createIcechunkTable(TABLE, location, Map.of()))
+    assertThatThrownBy(
+            () -> icechunkRepositoryCatalog.createIcechunkRepository(TABLE, location, Map.of()))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining(message);
-    assertIcechunkTableDoesNotExist(TABLE);
+    assertIcechunkRepositoryDoesNotExist(TABLE);
   }
 
   @ParameterizedTest
   @CsvSource({
     // Equal to an existing repository, parent of it, child of it
-    "ICECHUNK_TABLE, a/repo",
-    "ICECHUNK_TABLE, a/repo/",
-    "ICECHUNK_TABLE, a",
-    "ICECHUNK_TABLE, a/repo/child",
+    "ICECHUNK_REPOSITORY, a/repo",
+    "ICECHUNK_REPOSITORY, a/repo/",
+    "ICECHUNK_REPOSITORY, a",
+    "ICECHUNK_REPOSITORY, a/repo/child",
     // The same against an Iceberg table
     "ICEBERG_TABLE, a/repo",
     "ICEBERG_TABLE, a",
@@ -699,24 +716,24 @@ public abstract class AbstractIcechunkTableCatalogTest {
     if (existingSubType == PolarisEntitySubType.ICEBERG_TABLE) {
       icebergCatalog.buildTable(existing, SCHEMA).withLocation(existingLocation).create();
     } else {
-      icechunkTableCatalog.createIcechunkTable(existing, existingLocation, Map.of());
+      icechunkRepositoryCatalog.createIcechunkRepository(existing, existingLocation, Map.of());
     }
 
     assertThatThrownBy(
             () ->
-                icechunkTableCatalog.createIcechunkTable(
+                icechunkRepositoryCatalog.createIcechunkRepository(
                     TABLE, NS_LOCATION + relativeLocation, Map.of()))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("conflicts with existing table or namespace");
-    assertIcechunkTableDoesNotExist(TABLE);
+    assertIcechunkRepositoryDoesNotExist(TABLE);
   }
 
   @Test
   public void testSiblingSharingOnlyStringPrefixIsAccepted() {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
 
-    IcechunkTableEntity sibling =
-        icechunkTableCatalog.createIcechunkTable(
+    IcechunkRepositoryEntity sibling =
+        icechunkRepositoryCatalog.createIcechunkRepository(
             TableIdentifier.of(NS, "repo-other"), NS_LOCATION + "repo-other", Map.of());
 
     assertThat(sibling.getBaseLocation()).isEqualTo(NS_LOCATION + "repo-other/");
@@ -727,10 +744,12 @@ public abstract class AbstractIcechunkTableCatalogTest {
     icebergCatalog.createNamespace(Namespace.of("ns", TABLE.name()));
 
     assertThatThrownBy(
-            () -> icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of()))
+            () ->
+                icechunkRepositoryCatalog.createIcechunkRepository(
+                    TABLE, NS_LOCATION + "repo", Map.of()))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining("conflicts with existing table or namespace");
-    assertIcechunkTableDoesNotExist(TABLE);
+    assertIcechunkRepositoryDoesNotExist(TABLE);
   }
 
   @Test
@@ -743,9 +762,9 @@ public abstract class AbstractIcechunkTableCatalogTest {
                 .put(PolarisPrincipalAttributes.EXTERNAL_PRINCIPAL_ATTRIBUTE_KEY, true)
                 .build(),
             Set.of());
-    Supplier<IcechunkTableCatalogHandler> handlers =
+    Supplier<IcechunkRepositoryCatalogHandler> handlers =
         () ->
-            ImmutableIcechunkTableCatalogHandler.builder()
+            ImmutableIcechunkRepositoryCatalogHandler.builder()
                 .from(newHandler(CATALOG_NAME))
                 .polarisPrincipal(externalPrincipal)
                 .authorizer(authorizer)
@@ -754,17 +773,19 @@ public abstract class AbstractIcechunkTableCatalogTest {
     assertThat(
             handlers
                 .get()
-                .createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of(), false, Optional.empty())
-                .getTable()
+                .createIcechunkRepository(
+                    TABLE, NS_LOCATION + "repo", Map.of(), false, Optional.empty())
+                .getRepository()
                 .getLocation())
         .isEqualTo(NS_LOCATION + "repo/");
-    assertThat(handlers.get().listIcechunkTables(NS, null, null).getIdentifiers())
+    assertThat(handlers.get().listIcechunkRepositories(NS, null, null).getIdentifiers())
         .containsExactly(TABLE);
     assertThat(
             handlers
                 .get()
-                .loadIcechunkTable(TABLE, false, IcechunkTableAccessMode.READ, Optional.empty())
-                .getTable()
+                .loadIcechunkRepository(
+                    TABLE, false, IcechunkRepositoryAccessMode.READ, Optional.empty())
+                .getRepository()
                 .getName())
         .isEqualTo(TABLE.name());
 
@@ -774,37 +795,37 @@ public abstract class AbstractIcechunkTableCatalogTest {
             () ->
                 handlers
                     .get()
-                    .loadIcechunkTable(
-                        TABLE, false, IcechunkTableAccessMode.READ, Optional.empty()))
+                    .loadIcechunkRepository(
+                        TABLE, false, IcechunkRepositoryAccessMode.READ, Optional.empty()))
         .isInstanceOf(ForbiddenException.class);
-    handlers.get().dropIcechunkTable(TABLE);
-    assertIcechunkTableDoesNotExist(TABLE);
+    handlers.get().dropIcechunkRepository(TABLE);
+    assertIcechunkRepositoryDoesNotExist(TABLE);
   }
 
   @Test
   public void testTableLocationOverlapAllowedByCatalog() {
     String location = "s3://overlap-bucket/data";
-    IcechunkTableCatalog catalog =
+    IcechunkRepositoryCatalog catalog =
         newCatalogWithNamespace(
             "overlap-catalog",
             location,
             Map.of(FeatureConfiguration.ALLOW_TABLE_LOCATION_OVERLAP.catalogConfig(), "true"));
-    catalog.createIcechunkTable(TABLE, location + "/ns/repo", Map.of());
+    catalog.createIcechunkRepository(TABLE, location + "/ns/repo", Map.of());
 
     // Equal to the existing repository, a child of it, and the namespace location.
     assertThatCode(
             () ->
-                catalog.createIcechunkTable(
+                catalog.createIcechunkRepository(
                     TableIdentifier.of(NS, "same"), location + "/ns/repo", Map.of()))
         .doesNotThrowAnyException();
     assertThatCode(
             () ->
-                catalog.createIcechunkTable(
+                catalog.createIcechunkRepository(
                     TableIdentifier.of(NS, "child"), location + "/ns/repo/child", Map.of()))
         .doesNotThrowAnyException();
     assertThatCode(
             () ->
-                catalog.createIcechunkTable(
+                catalog.createIcechunkRepository(
                     TableIdentifier.of(NS, "namespace"), location + "/ns", Map.of()))
         .doesNotThrowAnyException();
   }
@@ -812,7 +833,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
   @Test
   public void testClientSpecifiedTableLocationDisabled() {
     String location = "s3://fixed-location-bucket/data";
-    IcechunkTableCatalog catalog =
+    IcechunkRepositoryCatalog catalog =
         newCatalogWithNamespace(
             "fixed-location-catalog",
             location,
@@ -820,11 +841,12 @@ public abstract class AbstractIcechunkTableCatalogTest {
                 FeatureConfiguration.ALLOW_CLIENT_SPECIFIED_TABLE_LOCATION.catalogConfig(),
                 "false"));
 
-    assertThatThrownBy(() -> catalog.createIcechunkTable(TABLE, location + "/ns/repo", Map.of()))
+    assertThatThrownBy(
+            () -> catalog.createIcechunkRepository(TABLE, location + "/ns/repo", Map.of()))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(
             "Catalog fixed-location-catalog does not allow client-specified table locations "
-                + "(ALLOW_CLIENT_SPECIFIED_TABLE_LOCATION), but an Icechunk table requires one");
+                + "(ALLOW_CLIENT_SPECIFIED_TABLE_LOCATION), but an Icechunk repository requires one");
   }
 
   @ParameterizedTest
@@ -838,7 +860,7 @@ public abstract class AbstractIcechunkTableCatalogTest {
     // When a table or namespace location may lie outside of its parent namespace, a
     // namespace-scoped overlap check is not enough.
     String location = "s3://unstructured-bucket/data";
-    IcechunkTableCatalog catalog =
+    IcechunkRepositoryCatalog catalog =
         newCatalogWithNamespace(
             "unstructured-catalog",
             location,
@@ -848,21 +870,22 @@ public abstract class AbstractIcechunkTableCatalogTest {
                 BehaviorChangeConfiguration.ALLOW_NAMESPACE_CUSTOM_LOCATION.catalogConfig(),
                 String.valueOf(customNamespaceLocation)));
 
-    assertThatThrownBy(() -> catalog.createIcechunkTable(TABLE, location + "/ns/repo", Map.of()))
+    assertThatThrownBy(
+            () -> catalog.createIcechunkRepository(TABLE, location + "/ns/repo", Map.of()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("However, " + enabledFlags)
         .hasMessageContaining("This is not a safe combination of configurations");
   }
 
   @Test
-  public void testNamespaceWithIcechunkTableCannotBeDropped() {
-    icechunkTableCatalog.createIcechunkTable(TABLE, NS_LOCATION + "repo", Map.of());
+  public void testNamespaceWithIcechunkRepositoryCannotBeDropped() {
+    icechunkRepositoryCatalog.createIcechunkRepository(TABLE, NS_LOCATION + "repo", Map.of());
 
     assertThatThrownBy(() -> icebergCatalog.dropNamespace(NS))
         .isInstanceOf(NamespaceNotEmptyException.class)
         .hasMessage("Namespace %s is not empty", NS);
 
-    icechunkTableCatalog.dropIcechunkTable(TABLE);
+    icechunkRepositoryCatalog.dropIcechunkRepository(TABLE);
     assertThat(icebergCatalog.dropNamespace(NS)).isTrue();
   }
 
@@ -885,19 +908,19 @@ public abstract class AbstractIcechunkTableCatalogTest {
     assertThatThrownBy(
             () ->
                 newHandler(catalogName)
-                    .createIcechunkTable(
+                    .createIcechunkRepository(
                         TABLE, location + "/ns/repo", Map.of(), false, Optional.empty()))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(EXTERNAL_CATALOG_MESSAGE);
-    assertThatThrownBy(() -> newHandler(catalogName).listIcechunkTables(NS, null, null))
+    assertThatThrownBy(() -> newHandler(catalogName).listIcechunkRepositories(NS, null, null))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(EXTERNAL_CATALOG_MESSAGE);
 
     // An Icechunk entity in an external catalog is rejected as well.
     PolarisResolvedPathWrapper namespacePath =
         passthroughView(catalogName).getResolvedPath(ResolvedPathKey.ofNamespace(NS));
-    IcechunkTableEntity entity =
-        new IcechunkTableEntity.Builder(TABLE)
+    IcechunkRepositoryEntity entity =
+        new IcechunkRepositoryEntity.Builder(TABLE)
             .setId(metaStoreManager.generateNewEntityId(polarisContext).getId())
             .setCatalogId(namespacePath.getRawFullPath().getFirst().getId())
             .setParentId(namespacePath.getRawLeafEntity().getId())
@@ -915,18 +938,18 @@ public abstract class AbstractIcechunkTableCatalogTest {
     assertThatThrownBy(
             () ->
                 newHandler(catalogName)
-                    .loadIcechunkTable(
-                        TABLE, false, IcechunkTableAccessMode.READ, Optional.empty()))
+                    .loadIcechunkRepository(
+                        TABLE, false, IcechunkRepositoryAccessMode.READ, Optional.empty()))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(EXTERNAL_CATALOG_MESSAGE);
     assertThatThrownBy(
             () ->
                 newHandler(catalogName)
-                    .loadIcechunkTableCredentials(
-                        TABLE, IcechunkTableAccessMode.READ, Optional.empty()))
+                    .loadIcechunkRepositoryCredentials(
+                        TABLE, IcechunkRepositoryAccessMode.READ, Optional.empty()))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(EXTERNAL_CATALOG_MESSAGE);
-    assertThatThrownBy(() -> newHandler(catalogName).dropIcechunkTable(TABLE))
+    assertThatThrownBy(() -> newHandler(catalogName).dropIcechunkRepository(TABLE))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(EXTERNAL_CATALOG_MESSAGE);
   }

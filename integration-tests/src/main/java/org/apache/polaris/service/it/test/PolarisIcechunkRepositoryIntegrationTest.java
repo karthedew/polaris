@@ -27,6 +27,8 @@ import static org.apache.polaris.service.it.env.PolarisClient.polarisClient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import jakarta.ws.rs.core.Response;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -58,20 +60,20 @@ import org.apache.polaris.core.admin.model.TableGrant;
 import org.apache.polaris.core.admin.model.TablePrivilege;
 import org.apache.polaris.core.config.FeatureConfiguration;
 import org.apache.polaris.core.entity.PolarisEntityConstants;
-import org.apache.polaris.core.rest.IcechunkTableEndpoints;
+import org.apache.polaris.core.rest.IcechunkRepositoryEndpoints;
 import org.apache.polaris.service.it.env.CatalogApi;
 import org.apache.polaris.service.it.env.ClientPrincipal;
 import org.apache.polaris.service.it.env.IcebergHelper;
-import org.apache.polaris.service.it.env.IcechunkTableApi;
+import org.apache.polaris.service.it.env.IcechunkRepositoryApi;
 import org.apache.polaris.service.it.env.IntegrationTestsHelper;
 import org.apache.polaris.service.it.env.ManagementApi;
 import org.apache.polaris.service.it.env.PolarisApiEndpoints;
 import org.apache.polaris.service.it.env.PolarisClient;
 import org.apache.polaris.service.it.ext.PolarisIntegrationTestExtension;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
-import org.apache.polaris.service.types.IcechunkTable;
-import org.apache.polaris.service.types.ListIcechunkTablesResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
+import org.apache.polaris.service.types.IcechunkRepository;
+import org.apache.polaris.service.types.ListIcechunkRepositoriesResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -83,13 +85,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Runs the Icechunk table REST API over HTTP, with a catalog on the local filesystem.
+ * Runs the Icechunk repository REST API over HTTP, with a catalog on the local filesystem.
  *
  * @implSpec This test expects the server to be configured with {@link
- *     FeatureConfiguration#ENABLE_ICECHUNK_TABLES} set to {@code true}.
+ *     FeatureConfiguration#ENABLE_ICECHUNK_REPOSITORIES} set to {@code true}.
  */
 @ExtendWith(PolarisIntegrationTestExtension.class)
-public class PolarisIcechunkTableIntegrationTest {
+public class PolarisIcechunkRepositoryIntegrationTest {
   private static final Namespace NS1 = Namespace.of("ns1");
   private static final TableIdentifier REPO = TableIdentifier.of(NS1, "repo");
   private static final TableIdentifier ICEBERG_TABLE = TableIdentifier.of(NS1, "tbl");
@@ -105,7 +107,7 @@ public class PolarisIcechunkTableIntegrationTest {
   private String adminToken;
   private ManagementApi managementApi;
   private CatalogApi catalogApi;
-  private IcechunkTableApi icechunkTableApi;
+  private IcechunkRepositoryApi icechunkRepositoryApi;
   private RESTCatalog restCatalog;
   private String currentCatalogName;
   private String catalogBaseLocation;
@@ -136,7 +138,7 @@ public class PolarisIcechunkTableIntegrationTest {
         managementApi.createPrincipalWithRole(principalName, principalRoleName);
     String principalToken = client.obtainToken(principal);
     catalogApi = client.catalogApi(principalToken);
-    icechunkTableApi = client.icechunkTableApi(principalToken);
+    icechunkRepositoryApi = client.icechunkRepositoryApi(principalToken);
 
     Method method = testInfo.getTestMethod().orElseThrow();
     currentCatalogName = client.newEntityName(method.getName());
@@ -169,64 +171,98 @@ public class PolarisIcechunkTableIntegrationTest {
       if (restCatalog != null) {
         restCatalog.close();
       }
-      // PolarisClient.cleanUp() drops the namespaces, which fails while they hold Icechunk tables.
+      // PolarisClient.cleanUp() drops the namespaces, which fails while they hold Icechunk
+      // repositories.
       catalogApi
           .listAllNamespacesChildFirst(currentCatalogName)
-          .forEach(namespace -> icechunkTableApi.purge(currentCatalogName, namespace));
+          .forEach(namespace -> icechunkRepositoryApi.purge(currentCatalogName, namespace));
     } finally {
       client.cleanUp(adminToken);
     }
   }
 
   @Test
-  public void testCreateLoadListAndDropIcechunkTable() {
+  public void testCreateLoadListAndDropIcechunkRepository() {
     String location = repoLocation(REPO);
     // The repository root is stored with a trailing slash, and it is not one of the properties.
-    IcechunkTable expected =
-        new IcechunkTable(REPO.name(), location + "/", Map.of("owner", "alice"));
+    IcechunkRepository expected =
+        new IcechunkRepository(REPO.name(), location + "/", Map.of("owner", "alice"));
 
-    LoadIcechunkTableResponse created =
-        icechunkTableApi.createIcechunkTable(
+    LoadIcechunkRepositoryResponse created =
+        icechunkRepositoryApi.createIcechunkRepository(
             currentCatalogName, REPO, location, Map.of("owner", "alice"));
-    assertThat(created.getTable()).isEqualTo(expected);
+    assertThat(created.getRepository()).isEqualTo(expected);
     assertThat(created.getStorageAccessConfigs()).isEmpty();
 
-    LoadIcechunkTableResponse loaded = icechunkTableApi.loadIcechunkTable(currentCatalogName, REPO);
-    assertThat(loaded.getTable()).isEqualTo(expected);
+    LoadIcechunkRepositoryResponse loaded =
+        icechunkRepositoryApi.loadIcechunkRepository(currentCatalogName, REPO);
+    assertThat(loaded.getRepository()).isEqualTo(expected);
     assertThat(loaded.getStorageAccessConfigs()).isEmpty();
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1)).containsExactly(REPO);
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1))
+        .containsExactly(REPO);
 
     assertThatThrownBy(() -> restCatalog.dropNamespace(NS1))
         .isInstanceOf(NamespaceNotEmptyException.class)
         .hasMessageContaining("Namespace ns1 is not empty");
 
-    icechunkTableApi.dropIcechunkTable(currentCatalogName, REPO);
+    icechunkRepositoryApi.dropIcechunkRepository(currentCatalogName, REPO);
 
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1)).isEmpty();
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1)).isEmpty();
     assertErrorResponse(
-        icechunkTableApi.load(currentCatalogName, REPO, null, null),
+        icechunkRepositoryApi.load(currentCatalogName, REPO, null, null),
         NOT_FOUND,
-        "Icechunk table does not exist: ns1.repo");
+        "Icechunk repository does not exist: ns1.repo");
     assertThat(restCatalog.dropNamespace(NS1)).isTrue();
   }
 
   @Test
-  public void testPaginatedListIcechunkTables() {
-    List<TableIdentifier> tables =
-        IntStream.range(0, 5).mapToObj(i -> TableIdentifier.of(NS1, "repo" + i)).toList();
-    tables.forEach(
-        table ->
-            icechunkTableApi.createIcechunkTable(
-                currentCatalogName, table, repoLocation(table), Map.of()));
+  public void testRepositoryResponseWrapperAndNoLegacyRoutes() throws IOException {
+    var mapper = JsonMapper.builder().build();
+    try (Response response = create(createRequest(REPO.name(), repoLocation(REPO), Map.of()))) {
+      assertThat(response.getStatus()).isEqualTo(OK.getStatusCode());
+      JsonNode json = mapper.readTree(response.readEntity(String.class));
+      assertThat(json.has("repository")).isTrue();
+      assertThat(json.has("table")).isFalse();
+      assertThat(json.path("repository").path("name").asText()).isEqualTo(REPO.name());
+      assertThat(json.path("repository").path("location").asText())
+          .isEqualTo(repoLocation(REPO) + "/");
+    }
+    try (Response response = icechunkRepositoryApi.load(currentCatalogName, REPO, null, null)) {
+      assertThat(response.getStatus()).isEqualTo(OK.getStatusCode());
+      JsonNode json = mapper.readTree(response.readEntity(String.class));
+      assertThat(json.has("repository")).isTrue();
+      assertThat(json.has("table")).isFalse();
+    }
+    for (String suffix : List.of("", "/repo", "/repo/credentials")) {
+      try (Response response =
+          icechunkRepositoryApi
+              .request(
+                  "polaris/v1/{cat}/namespaces/ns1/icechunk-tables" + suffix,
+                  Map.of("cat", currentCatalogName),
+                  Map.of())
+              .get()) {
+        assertThat(response.getStatus()).isEqualTo(NOT_FOUND.getStatusCode());
+      }
+    }
+  }
 
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1))
-        .containsExactlyInAnyOrderElementsOf(tables);
+  @Test
+  public void testPaginatedListIcechunkRepositories() {
+    List<TableIdentifier> repositories =
+        IntStream.range(0, 5).mapToObj(i -> TableIdentifier.of(NS1, "repo" + i)).toList();
+    repositories.forEach(
+        repository ->
+            icechunkRepositoryApi.createIcechunkRepository(
+                currentCatalogName, repository, repoLocation(repository), Map.of()));
+
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1))
+        .containsExactlyInAnyOrderElementsOf(repositories);
     for (var pageSize : List.of(1, 2, 3, 5, 10)) {
       List<TableIdentifier> listed = new ArrayList<>();
       String pageToken = null;
       do {
-        ListIcechunkTablesResponse response =
-            icechunkTableApi.listIcechunkTables(
+        ListIcechunkRepositoriesResponse response =
+            icechunkRepositoryApi.listIcechunkRepositories(
                 currentCatalogName, NS1, pageToken, String.valueOf(pageSize));
         assertThat(response.getIdentifiers()).hasSizeLessThanOrEqualTo(pageSize);
         listed.addAll(response.getIdentifiers());
@@ -234,34 +270,37 @@ public class PolarisIcechunkTableIntegrationTest {
       } while (pageToken != null);
       assertThat(listed)
           .as("Paginated results for pageSize = " + pageSize)
-          .containsExactlyInAnyOrderElementsOf(tables);
+          .containsExactlyInAnyOrderElementsOf(repositories);
     }
   }
 
   @Test
-  public void testMissingIcechunkTableOrNamespaceIsNotFound() {
+  public void testMissingIcechunkRepositoryOrNamespaceIsNotFound() {
     TableIdentifier missing = TableIdentifier.of(NS1, "missing");
-    String noSuchTable = "Icechunk table does not exist: ns1.missing";
+    String noSuchRepository = "Icechunk repository does not exist: ns1.missing";
     assertErrorResponse(
-        icechunkTableApi.load(currentCatalogName, missing, null, null), NOT_FOUND, noSuchTable);
-    assertErrorResponse(
-        icechunkTableApi.load(currentCatalogName, missing, VENDED_CREDENTIALS, "read-write"),
+        icechunkRepositoryApi.load(currentCatalogName, missing, null, null),
         NOT_FOUND,
-        noSuchTable);
+        noSuchRepository);
     assertErrorResponse(
-        icechunkTableApi.loadCredentials(currentCatalogName, missing, null),
+        icechunkRepositoryApi.load(currentCatalogName, missing, VENDED_CREDENTIALS, "read-write"),
         NOT_FOUND,
-        noSuchTable);
-    assertErrorResponse(icechunkTableApi.drop(currentCatalogName, missing), NOT_FOUND, noSuchTable);
+        noSuchRepository);
+    assertErrorResponse(
+        icechunkRepositoryApi.loadCredentials(currentCatalogName, missing, null),
+        NOT_FOUND,
+        noSuchRepository);
+    assertErrorResponse(
+        icechunkRepositoryApi.drop(currentCatalogName, missing), NOT_FOUND, noSuchRepository);
 
     Namespace missingNamespace = Namespace.of("missing");
     String noSuchNamespace = "Namespace does not exist: missing";
     assertErrorResponse(
-        icechunkTableApi.list(currentCatalogName, missingNamespace, null, null),
+        icechunkRepositoryApi.list(currentCatalogName, missingNamespace, null, null),
         NOT_FOUND,
         noSuchNamespace);
     assertErrorResponse(
-        icechunkTableApi.create(
+        icechunkRepositoryApi.create(
             currentCatalogName,
             missingNamespace,
             createRequest("repo", catalogBaseLocation + "/missing/repo", Map.of()),
@@ -271,25 +310,28 @@ public class PolarisIcechunkTableIntegrationTest {
   }
 
   @Test
-  public void testCreateIcechunkTableWithTakenNameConflicts() {
-    icechunkTableApi.createIcechunkTable(currentCatalogName, REPO, repoLocation(REPO), Map.of());
+  public void testCreateIcechunkRepositoryWithTakenNameConflicts() {
+    icechunkRepositoryApi.createIcechunkRepository(
+        currentCatalogName, REPO, repoLocation(REPO), Map.of());
     restCatalog.createTable(ICEBERG_TABLE, SCHEMA);
 
     String otherLocation = catalogBaseLocation + "/ns1/other";
     assertErrorResponse(
         create(createRequest(REPO.name(), otherLocation, Map.of())),
         CONFLICT,
-        "Icechunk table already exists: ns1.repo");
+        "Icechunk repository already exists: ns1.repo");
     assertErrorResponse(
         create(createRequest(ICEBERG_TABLE.name(), otherLocation, Map.of())),
         CONFLICT,
         "Table already exists: ns1.tbl");
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1)).containsExactly(REPO);
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1))
+        .containsExactly(REPO);
   }
 
   @Test
-  public void testCreateIcechunkTableRejectsForbiddenLocations() {
-    icechunkTableApi.createIcechunkTable(currentCatalogName, REPO, repoLocation(REPO), Map.of());
+  public void testCreateIcechunkRepositoryRejectsForbiddenLocations() {
+    icechunkRepositoryApi.createIcechunkRepository(
+        currentCatalogName, REPO, repoLocation(REPO), Map.of());
     String icebergTableLocation = restCatalog.createTable(ICEBERG_TABLE, SCHEMA).location();
 
     // Outside the catalog's allowed locations.
@@ -316,18 +358,19 @@ public class PolarisIcechunkTableIntegrationTest {
           FORBIDDEN,
           "conflicts with existing table or namespace");
     }
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1)).containsExactly(REPO);
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1))
+        .containsExactly(REPO);
 
     // A sibling whose location only shares a string prefix with the repository does not overlap.
     TableIdentifier sibling = TableIdentifier.of(NS1, "repo_other");
-    icechunkTableApi.createIcechunkTable(
+    icechunkRepositoryApi.createIcechunkRepository(
         currentCatalogName, sibling, repoLocation(REPO) + "-other", Map.of());
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1))
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1))
         .containsExactlyInAnyOrder(REPO, sibling);
   }
 
   @Test
-  public void testInvalidIcechunkTableRequestsAreRejected() {
+  public void testInvalidIcechunkRepositoryRequestsAreRejected() {
     String location = repoLocation(REPO);
     assertErrorResponse(
         create(createRequest(REPO.name(), null, Map.of())),
@@ -348,38 +391,39 @@ public class PolarisIcechunkTableIntegrationTest {
     assertErrorResponse(
         create(createRequest("bad/name", location, Map.of())), BAD_REQUEST, "Entity name");
     assertErrorResponse(
-        icechunkTableApi.create(
+        icechunkRepositoryApi.create(
             currentCatalogName,
             NS1,
             createRequest(REPO.name(), location, Map.of()),
             "remote-signing"),
         BAD_REQUEST,
         "Unsupported access delegation mode 'remote-signing'");
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1)).isEmpty();
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1)).isEmpty();
 
-    icechunkTableApi.createIcechunkTable(currentCatalogName, REPO, location, Map.of());
+    icechunkRepositoryApi.createIcechunkRepository(currentCatalogName, REPO, location, Map.of());
     assertErrorResponse(
-        icechunkTableApi.load(currentCatalogName, REPO, "remote-signing", null),
+        icechunkRepositoryApi.load(currentCatalogName, REPO, "remote-signing", null),
         BAD_REQUEST,
         "Unsupported access delegation mode 'remote-signing'");
     assertErrorResponse(
-        icechunkTableApi.load(currentCatalogName, REPO, VENDED_CREDENTIALS, "write"),
+        icechunkRepositoryApi.load(currentCatalogName, REPO, VENDED_CREDENTIALS, "write"),
         BAD_REQUEST,
         "Unsupported access-mode 'write'");
     assertErrorResponse(
-        icechunkTableApi.loadCredentials(currentCatalogName, REPO, "write"),
+        icechunkRepositoryApi.loadCredentials(currentCatalogName, REPO, "write"),
         BAD_REQUEST,
         "Unsupported access-mode 'write'");
   }
 
   @Test
-  public void testGrantsOnIcechunkTable() {
-    icechunkTableApi.createIcechunkTable(currentCatalogName, REPO, repoLocation(REPO), Map.of());
+  public void testGrantsOnIcechunkRepository() {
+    icechunkRepositoryApi.createIcechunkRepository(
+        currentCatalogName, REPO, repoLocation(REPO), Map.of());
     managementApi.createCatalogRole(currentCatalogName, "catalogrole1");
 
     List<TableGrant> tableGrants =
         Arrays.stream(TablePrivilege.values())
-            .map(PolarisIcechunkTableIntegrationTest::repoGrant)
+            .map(PolarisIcechunkRepositoryIntegrationTest::repoGrant)
             .toList();
     tableGrants.forEach(g -> managementApi.addGrant(currentCatalogName, "catalogrole1", g));
 
@@ -388,8 +432,9 @@ public class PolarisIcechunkTableIntegrationTest {
   }
 
   @Test
-  public void testTableGrantsControlAccessToIcechunkTable() {
-    icechunkTableApi.createIcechunkTable(currentCatalogName, REPO, repoLocation(REPO), Map.of());
+  public void testTableGrantsControlAccessToIcechunkRepository() {
+    icechunkRepositoryApi.createIcechunkRepository(
+        currentCatalogName, REPO, repoLocation(REPO), Map.of());
 
     String readerRoleName = client.newEntityName("icechunk-reader-role");
     PrincipalWithCredentials reader =
@@ -402,27 +447,41 @@ public class PolarisIcechunkTableIntegrationTest {
         readerRoleName,
         currentCatalogName,
         managementApi.getCatalogRole(currentCatalogName, "icechunk_reader"));
-    IcechunkTableApi readerApi = client.icechunkTableApi(client.obtainToken(reader));
+    IcechunkRepositoryApi readerApi = client.icechunkRepositoryApi(client.obtainToken(reader));
 
-    // TABLE_READ_DATA allows loading the table and read access to the repository. FILE storage
+    // TABLE_READ_DATA allows loading the repository and read access to its contents. FILE storage
     // vends no credentials, so no storage access configs are returned.
-    assertThat(readerApi.loadIcechunkTable(currentCatalogName, REPO).getTable().getName())
+    assertThat(readerApi.loadIcechunkRepository(currentCatalogName, REPO).getRepository().getName())
         .isEqualTo(REPO.name());
     try (Response response = readerApi.load(currentCatalogName, REPO, VENDED_CREDENTIALS, "read")) {
       assertThat(response.getStatus()).isEqualTo(OK.getStatusCode());
     }
     assertThat(
             readerApi
-                .loadIcechunkTableCredentials(currentCatalogName, REPO, "read")
+                .loadIcechunkRepositoryCredentials(currentCatalogName, REPO, "read")
                 .getStorageAccessConfigs())
         .isEmpty();
 
-    // Write access to the repository requires TABLE_WRITE_DATA, and dropping the table TABLE_DROP.
+    // Write access requires TABLE_WRITE_DATA, and dropping the repository requires TABLE_DROP.
     String writeDenied = "is not authorized for op LOAD_TABLE_WITH_WRITE_DELEGATION";
     assertErrorResponse(
         readerApi.load(currentCatalogName, REPO, VENDED_CREDENTIALS, "read-write"),
         FORBIDDEN,
         writeDenied);
+    // The removed header is not an alias: it requests no delegation, even with read-write mode.
+    try (Response response =
+        readerApi
+            .request(
+                "polaris/v1/{cat}/namespaces/ns1/icechunk-repositories/repo",
+                Map.of("cat", currentCatalogName),
+                Map.of("access-mode", "read-write"))
+            .header("Polaris-Icechunk-Table-Access-Delegation", VENDED_CREDENTIALS)
+            .get()) {
+      assertThat(response.getStatus()).isEqualTo(OK.getStatusCode());
+      assertThat(
+              response.readEntity(LoadIcechunkRepositoryResponse.class).getStorageAccessConfigs())
+          .isEmpty();
+    }
     assertErrorResponse(
         readerApi.loadCredentials(currentCatalogName, REPO, "read-write"), FORBIDDEN, writeDenied);
     assertErrorResponse(
@@ -434,24 +493,27 @@ public class PolarisIcechunkTableIntegrationTest {
         currentCatalogName, "icechunk_reader", repoGrant(TablePrivilege.TABLE_WRITE_DATA));
     assertThat(
             readerApi
-                .loadIcechunkTableCredentials(currentCatalogName, REPO, "read-write")
+                .loadIcechunkRepositoryCredentials(currentCatalogName, REPO, "read-write")
                 .getStorageAccessConfigs())
         .isEmpty();
   }
 
   @Test
-  public void testIcechunkTableEndpointsAreAdvertised() {
+  public void testIcechunkRepositoryEndpointsAreAdvertised() {
     try (Response response =
         catalogApi.request("v1/config", Map.of(), Map.of("warehouse", currentCatalogName)).get()) {
       assertThat(response.getStatus()).isEqualTo(OK.getStatusCode());
       assertThat(response.readEntity(ConfigResponse.class).endpoints())
-          .containsAll(IcechunkTableEndpoints.ICECHUNK_TABLE_ENDPOINTS);
+          .containsAll(IcechunkRepositoryEndpoints.ICECHUNK_REPOSITORY_ENDPOINTS)
+          .allSatisfy(
+              endpoint -> assertThat(endpoint.toString()).doesNotContain("icechunk-tables"));
     }
   }
 
   @Test
-  public void testIcebergApisDoNotOperateOnIcechunkTables() {
-    icechunkTableApi.createIcechunkTable(currentCatalogName, REPO, repoLocation(REPO), Map.of());
+  public void testIcebergApisDoNotOperateOnIcechunkRepositories() {
+    icechunkRepositoryApi.createIcechunkRepository(
+        currentCatalogName, REPO, repoLocation(REPO), Map.of());
     restCatalog.createTable(ICEBERG_TABLE, SCHEMA);
 
     assertThat(restCatalog.tableExists(REPO)).isFalse();
@@ -462,7 +524,7 @@ public class PolarisIcechunkTableIntegrationTest {
     assertThat(restCatalog.listTables(NS1)).containsExactly(ICEBERG_TABLE);
     assertThatThrownBy(() -> restCatalog.createTable(REPO, SCHEMA))
         .isInstanceOf(AlreadyExistsException.class)
-        .hasMessageContaining("Icechunk table with same name already exists: ns1.repo");
+        .hasMessageContaining("Icechunk repository with same name already exists: ns1.repo");
     assertThatThrownBy(
             () ->
                 restCatalog
@@ -472,24 +534,29 @@ public class PolarisIcechunkTableIntegrationTest {
                     .withQuery("spark", "select * from ns1.tbl")
                     .create())
         .isInstanceOf(AlreadyExistsException.class)
-        .hasMessageContaining("Icechunk table with same name already exists: ns1.repo");
+        .hasMessageContaining("Icechunk repository with same name already exists: ns1.repo");
     assertThatThrownBy(() -> restCatalog.renameTable(ICEBERG_TABLE, REPO))
         .isInstanceOf(AlreadyExistsException.class)
-        .hasMessageContaining("Cannot rename ns1.tbl to ns1.repo. Icechunk table already exists");
+        .hasMessageContaining(
+            "Cannot rename ns1.tbl to ns1.repo. Icechunk repository already exists");
 
-    // The Icechunk table is unchanged, and the Icechunk API does not see the Iceberg table.
+    // The Icechunk repository is unchanged, and the Icechunk API does not see the Iceberg table.
     assertThat(
-            icechunkTableApi.loadIcechunkTable(currentCatalogName, REPO).getTable().getLocation())
+            icechunkRepositoryApi
+                .loadIcechunkRepository(currentCatalogName, REPO)
+                .getRepository()
+                .getLocation())
         .isEqualTo(repoLocation(REPO) + "/");
-    assertThat(icechunkTableApi.listIcechunkTables(currentCatalogName, NS1)).containsExactly(REPO);
+    assertThat(icechunkRepositoryApi.listIcechunkRepositories(currentCatalogName, NS1))
+        .containsExactly(REPO);
     assertErrorResponse(
-        icechunkTableApi.load(currentCatalogName, ICEBERG_TABLE, null, null),
+        icechunkRepositoryApi.load(currentCatalogName, ICEBERG_TABLE, null, null),
         NOT_FOUND,
-        "Icechunk table does not exist: ns1.tbl");
+        "Icechunk repository does not exist: ns1.tbl");
   }
 
-  private Response create(CreateIcechunkTableRequest request) {
-    return icechunkTableApi.create(currentCatalogName, NS1, request, null);
+  private Response create(CreateIcechunkRepositoryRequest request) {
+    return icechunkRepositoryApi.create(currentCatalogName, NS1, request, null);
   }
 
   private String repoLocation(TableIdentifier identifier) {
@@ -500,9 +567,9 @@ public class PolarisIcechunkTableIntegrationTest {
         + identifier.name();
   }
 
-  private static CreateIcechunkTableRequest createRequest(
+  private static CreateIcechunkRepositoryRequest createRequest(
       String name, @Nullable String location, Map<String, String> properties) {
-    return CreateIcechunkTableRequest.builder()
+    return CreateIcechunkRepositoryRequest.builder()
         .setName(name)
         .setLocation(location)
         .setProperties(properties)

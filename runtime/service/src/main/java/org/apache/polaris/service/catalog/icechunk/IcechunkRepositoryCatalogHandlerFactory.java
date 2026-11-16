@@ -28,7 +28,7 @@ import org.apache.polaris.core.persistence.resolver.ResolutionManifestFactory;
 import org.apache.polaris.service.catalog.io.StorageAccessConfigProvider;
 
 @RequestScoped
-public class IcechunkTableCatalogHandlerFactory {
+public class IcechunkRepositoryCatalogHandlerFactory {
 
   @Inject CallContext callContext;
   @Inject ResolutionManifestFactory resolutionManifestFactory;
@@ -36,8 +36,9 @@ public class IcechunkTableCatalogHandlerFactory {
   @Inject PolarisAuthorizer authorizer;
   @Inject StorageAccessConfigProvider storageAccessConfigProvider;
 
-  public IcechunkTableCatalogHandler createHandler(String catalogName, PolarisPrincipal principal) {
-    return ImmutableIcechunkTableCatalogHandler.builder()
+  public IcechunkRepositoryCatalogHandler createHandler(
+      String catalogName, PolarisPrincipal principal) {
+    return ImmutableIcechunkRepositoryCatalogHandler.builder()
         .catalogName(catalogName)
         .polarisPrincipal(principal)
         .callContext(callContext)

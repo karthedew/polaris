@@ -36,17 +36,17 @@ import org.apache.polaris.core.admin.model.FileStorageConfigInfo;
 import org.apache.polaris.core.admin.model.PolarisCatalog;
 import org.apache.polaris.core.admin.model.StorageConfigInfo;
 import org.apache.polaris.service.TestServices;
-import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkTableApi;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
-import org.apache.polaris.service.types.IcechunkTable;
-import org.apache.polaris.service.types.ListIcechunkTablesResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkRepositoryApi;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
+import org.apache.polaris.service.types.IcechunkRepository;
+import org.apache.polaris.service.types.ListIcechunkRepositoriesResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-public class IcechunkTableCatalogAdapterTest {
+public class IcechunkRepositoryCatalogAdapterTest {
 
   private static final String CATALOG = "test-catalog";
   private static final String NAMESPACE = "ns";
@@ -56,13 +56,13 @@ public class IcechunkTableCatalogAdapterTest {
 
   private final TestServices services = newServices(true);
 
-  private static TestServices newServices(boolean icechunkTablesEnabled) {
+  private static TestServices newServices(boolean icechunkRepositoriesEnabled) {
     TestServices services =
         TestServices.builder()
             .config(
                 Map.of(
-                    "ENABLE_ICECHUNK_TABLES",
-                    icechunkTablesEnabled,
+                    "ENABLE_ICECHUNK_REPOSITORIES",
+                    icechunkRepositoriesEnabled,
                     "ALLOW_INSECURE_STORAGE_TYPES",
                     true,
                     "SUPPORTED_CATALOG_STORAGE_TYPES",
@@ -102,13 +102,13 @@ public class IcechunkTableCatalogAdapterTest {
     return services;
   }
 
-  private PolarisCatalogIcechunkTableApi api() {
-    return services.icechunkTableApi();
+  private PolarisCatalogIcechunkRepositoryApi api() {
+    return services.icechunkRepositoryApi();
   }
 
-  private Response create(CreateIcechunkTableRequest request, String accessDelegation) {
+  private Response create(CreateIcechunkRepositoryRequest request, String accessDelegation) {
     return api()
-        .createIcechunkTable(
+        .createIcechunkRepository(
             CATALOG,
             NAMESPACE,
             request,
@@ -119,7 +119,7 @@ public class IcechunkTableCatalogAdapterTest {
 
   private Response load(String accessDelegation, String accessMode) {
     return api()
-        .loadIcechunkTable(
+        .loadIcechunkRepository(
             CATALOG,
             NAMESPACE,
             TABLE.name(),
@@ -131,7 +131,7 @@ public class IcechunkTableCatalogAdapterTest {
 
   private Response loadCredentials(String accessMode) {
     return api()
-        .loadIcechunkTableCredentials(
+        .loadIcechunkRepositoryCredentials(
             CATALOG,
             NAMESPACE,
             TABLE.name(),
@@ -140,10 +140,10 @@ public class IcechunkTableCatalogAdapterTest {
             services.securityContext());
   }
 
-  private ListIcechunkTablesResponse list() {
+  private ListIcechunkRepositoriesResponse list() {
     try (Response response =
         api()
-            .listIcechunkTables(
+            .listIcechunkRepositories(
                 CATALOG,
                 NAMESPACE,
                 null,
@@ -151,13 +151,13 @@ public class IcechunkTableCatalogAdapterTest {
                 services.realmContext(),
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      return (ListIcechunkTablesResponse) response.getEntity();
+      return (ListIcechunkRepositoriesResponse) response.getEntity();
     }
   }
 
-  private static CreateIcechunkTableRequest createRequest(
+  private static CreateIcechunkRepositoryRequest createRequest(
       String name, String location, Map<String, String> properties) {
-    return CreateIcechunkTableRequest.builder()
+    return CreateIcechunkRepositoryRequest.builder()
         .setName(name)
         .setLocation(location)
         .setProperties(properties)
@@ -169,20 +169,21 @@ public class IcechunkTableCatalogAdapterTest {
     try (Response response =
         create(createRequest(TABLE.name(), REPO_LOCATION, Map.of("owner", "alice")), null)) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      LoadIcechunkTableResponse created = (LoadIcechunkTableResponse) response.getEntity();
-      assertThat(created.getTable())
+      LoadIcechunkRepositoryResponse created =
+          (LoadIcechunkRepositoryResponse) response.getEntity();
+      assertThat(created.getRepository())
           .isEqualTo(
-              new IcechunkTable(TABLE.name(), REPO_LOCATION + "/", Map.of("owner", "alice")));
+              new IcechunkRepository(TABLE.name(), REPO_LOCATION + "/", Map.of("owner", "alice")));
       assertThat(created.getStorageAccessConfigs()).isEmpty();
     }
 
     try (Response response = load(null, null)) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      LoadIcechunkTableResponse loaded = (LoadIcechunkTableResponse) response.getEntity();
-      // The location is a field of the table, never one of its properties.
-      assertThat(loaded.getTable())
+      LoadIcechunkRepositoryResponse loaded = (LoadIcechunkRepositoryResponse) response.getEntity();
+      // The location is a field of the repository, never one of its properties.
+      assertThat(loaded.getRepository())
           .isEqualTo(
-              new IcechunkTable(TABLE.name(), REPO_LOCATION + "/", Map.of("owner", "alice")));
+              new IcechunkRepository(TABLE.name(), REPO_LOCATION + "/", Map.of("owner", "alice")));
       assertThat(loaded.getStorageAccessConfigs()).isEmpty();
     }
 
@@ -190,7 +191,7 @@ public class IcechunkTableCatalogAdapterTest {
 
     try (Response response =
         api()
-            .dropIcechunkTable(
+            .dropIcechunkRepository(
                 CATALOG,
                 NAMESPACE,
                 TABLE.name(),
@@ -200,19 +201,19 @@ public class IcechunkTableCatalogAdapterTest {
     }
     assertThatThrownBy(() -> load(null, null))
         .isInstanceOf(NoSuchTableException.class)
-        .hasMessage("Icechunk table does not exist: %s", TABLE);
+        .hasMessage("Icechunk repository does not exist: %s", TABLE);
     assertThat(list().getIdentifiers()).isEmpty();
   }
 
   @Test
   public void testFeatureDisabled() {
     TestServices disabled = newServices(false);
-    PolarisCatalogIcechunkTableApi api = disabled.icechunkTableApi();
-    String message = "Feature not enabled: ENABLE_ICECHUNK_TABLES";
+    PolarisCatalogIcechunkRepositoryApi api = disabled.icechunkRepositoryApi();
+    String message = "Feature not enabled: ENABLE_ICECHUNK_REPOSITORIES";
 
     assertThatThrownBy(
             () ->
-                api.listIcechunkTables(
+                api.listIcechunkRepositories(
                     CATALOG,
                     NAMESPACE,
                     null,
@@ -223,7 +224,7 @@ public class IcechunkTableCatalogAdapterTest {
         .hasMessage(message);
     assertThatThrownBy(
             () ->
-                api.createIcechunkTable(
+                api.createIcechunkRepository(
                     CATALOG,
                     NAMESPACE,
                     createRequest(TABLE.name(), REPO_LOCATION, Map.of()),
@@ -234,7 +235,7 @@ public class IcechunkTableCatalogAdapterTest {
         .hasMessage(message);
     assertThatThrownBy(
             () ->
-                api.loadIcechunkTable(
+                api.loadIcechunkRepository(
                     CATALOG,
                     NAMESPACE,
                     TABLE.name(),
@@ -246,7 +247,7 @@ public class IcechunkTableCatalogAdapterTest {
         .hasMessage(message);
     assertThatThrownBy(
             () ->
-                api.loadIcechunkTableCredentials(
+                api.loadIcechunkRepositoryCredentials(
                     CATALOG,
                     NAMESPACE,
                     TABLE.name(),
@@ -257,7 +258,7 @@ public class IcechunkTableCatalogAdapterTest {
         .hasMessage(message);
     assertThatThrownBy(
             () ->
-                api.dropIcechunkTable(
+                api.dropIcechunkRepository(
                     CATALOG,
                     NAMESPACE,
                     TABLE.name(),
@@ -276,7 +277,7 @@ public class IcechunkTableCatalogAdapterTest {
                     null))
         .isInstanceOf(BadRequestException.class)
         .hasMessage(
-            "Icechunk table properties must not contain 'location'; the repository root goes in "
+            "Icechunk repository properties must not contain 'location'; the repository root goes in "
                 + "the location field");
     assertThat(list().getIdentifiers()).isEmpty();
   }
@@ -287,7 +288,7 @@ public class IcechunkTableCatalogAdapterTest {
   public void testCreateRequiresLocation(String location) {
     assertThatThrownBy(() -> create(createRequest(TABLE.name(), location, Map.of()), null))
         .isInstanceOf(BadRequestException.class)
-        .hasMessage("Icechunk table location is required");
+        .hasMessage("Icechunk repository location is required");
     assertThat(list().getIdentifiers()).isEmpty();
   }
 
@@ -322,7 +323,7 @@ public class IcechunkTableCatalogAdapterTest {
   @ValueSource(strings = {"remote-signing", "unknown"})
   public void testUnsupportedAccessDelegationModeIsRejected(String accessDelegation) {
     String message =
-        "Unsupported access delegation mode '%s'; Icechunk tables support only vended-credentials"
+        "Unsupported access delegation mode '%s'; Icechunk repositories support only vended-credentials"
             .formatted(accessDelegation);
 
     assertThatThrownBy(

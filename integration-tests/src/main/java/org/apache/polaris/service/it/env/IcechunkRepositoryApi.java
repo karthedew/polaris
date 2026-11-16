@@ -34,84 +34,86 @@ import java.util.Map;
 import org.apache.iceberg.catalog.Namespace;
 import org.apache.iceberg.catalog.TableIdentifier;
 import org.apache.polaris.core.rest.NamespaceUtils;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
-import org.apache.polaris.service.types.ListIcechunkTablesResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableCredentialsResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
+import org.apache.polaris.service.types.ListIcechunkRepositoriesResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryCredentialsResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A simple, non-exhaustive set of helper methods for accessing the Icechunk tables REST API.
+ * A simple, non-exhaustive set of helper methods for accessing the Icechunk repositories REST API.
  *
- * <p>The {@code ...IcechunkTable...} methods expect the request to succeed. The {@link #create},
- * {@link #load}, {@link #loadCredentials}, {@link #drop} and {@link #list} methods return the raw
- * response, which the caller is responsible for checking and closing.
+ * <p>The {@code ...IcechunkRepository...} methods expect the request to succeed. The {@link
+ * #create}, {@link #load}, {@link #loadCredentials}, {@link #drop} and {@link #list} methods return
+ * the raw response, which the caller is responsible for checking and closing.
  *
- * @see PolarisClient#icechunkTableApi(String)
+ * @see PolarisClient#icechunkRepositoryApi(String)
  */
-public class IcechunkTableApi extends PolarisRestApi {
-  private static final String ACCESS_DELEGATION_HEADER = "Polaris-Icechunk-Table-Access-Delegation";
-  private static final String TABLES_PATH = "polaris/v1/{cat}/namespaces/{ns}/icechunk-tables";
-  private static final String TABLE_PATH = TABLES_PATH + "/{table}";
+public class IcechunkRepositoryApi extends PolarisRestApi {
+  private static final String ACCESS_DELEGATION_HEADER =
+      "Polaris-Icechunk-Repository-Access-Delegation";
+  private static final String REPOSITORIES_PATH =
+      "polaris/v1/{cat}/namespaces/{ns}/icechunk-repositories";
+  private static final String REPOSITORY_PATH = REPOSITORIES_PATH + "/{icechunk-repository}";
 
-  IcechunkTableApi(Client client, PolarisApiEndpoints endpoints, String authToken, URI uri) {
+  IcechunkRepositoryApi(Client client, PolarisApiEndpoints endpoints, String authToken, URI uri) {
     super(client, endpoints, authToken, uri);
   }
 
   public void purge(String catalog, Namespace ns) {
-    listIcechunkTables(catalog, ns).forEach(t -> dropIcechunkTable(catalog, t));
+    listIcechunkRepositories(catalog, ns).forEach(r -> dropIcechunkRepository(catalog, r));
   }
 
-  public List<TableIdentifier> listIcechunkTables(String catalog, Namespace namespace) {
+  public List<TableIdentifier> listIcechunkRepositories(String catalog, Namespace namespace) {
     List<TableIdentifier> identifiers = new ArrayList<>();
     String nextPageToken = null;
     do {
-      ListIcechunkTablesResponse response =
-          listIcechunkTables(catalog, namespace, nextPageToken, null);
+      ListIcechunkRepositoriesResponse response =
+          listIcechunkRepositories(catalog, namespace, nextPageToken, null);
       identifiers.addAll(response.getIdentifiers());
       nextPageToken = response.getNextPageToken();
     } while (nextPageToken != null);
     return identifiers;
   }
 
-  public ListIcechunkTablesResponse listIcechunkTables(
+  public ListIcechunkRepositoriesResponse listIcechunkRepositories(
       String catalog, Namespace namespace, @Nullable String pageToken, @Nullable String pageSize) {
     try (Response res = list(catalog, namespace, pageToken, pageSize)) {
       assertThat(res.getStatus()).isEqualTo(OK.getStatusCode());
-      return res.readEntity(ListIcechunkTablesResponse.class);
+      return res.readEntity(ListIcechunkRepositoriesResponse.class);
     }
   }
 
-  public LoadIcechunkTableResponse createIcechunkTable(
+  public LoadIcechunkRepositoryResponse createIcechunkRepository(
       String catalog, TableIdentifier id, String location, Map<String, String> properties) {
-    CreateIcechunkTableRequest request =
-        CreateIcechunkTableRequest.builder()
+    CreateIcechunkRepositoryRequest request =
+        CreateIcechunkRepositoryRequest.builder()
             .setName(id.name())
             .setLocation(location)
             .setProperties(properties)
             .build();
     try (Response res = create(catalog, id.namespace(), request, null)) {
       assertThat(res.getStatus()).isEqualTo(OK.getStatusCode());
-      return res.readEntity(LoadIcechunkTableResponse.class);
+      return res.readEntity(LoadIcechunkRepositoryResponse.class);
     }
   }
 
-  public LoadIcechunkTableResponse loadIcechunkTable(String catalog, TableIdentifier id) {
+  public LoadIcechunkRepositoryResponse loadIcechunkRepository(String catalog, TableIdentifier id) {
     try (Response res = load(catalog, id, null, null)) {
       assertThat(res.getStatus()).isEqualTo(OK.getStatusCode());
-      return res.readEntity(LoadIcechunkTableResponse.class);
+      return res.readEntity(LoadIcechunkRepositoryResponse.class);
     }
   }
 
-  public LoadIcechunkTableCredentialsResponse loadIcechunkTableCredentials(
+  public LoadIcechunkRepositoryCredentialsResponse loadIcechunkRepositoryCredentials(
       String catalog, TableIdentifier id, @Nullable String accessMode) {
     try (Response res = loadCredentials(catalog, id, accessMode)) {
       assertThat(res.getStatus()).isEqualTo(OK.getStatusCode());
-      return res.readEntity(LoadIcechunkTableCredentialsResponse.class);
+      return res.readEntity(LoadIcechunkRepositoryCredentialsResponse.class);
     }
   }
 
-  public void dropIcechunkTable(String catalog, TableIdentifier id) {
+  public void dropIcechunkRepository(String catalog, TableIdentifier id) {
     try (Response res = drop(catalog, id)) {
       assertThat(res.getStatus()).isEqualTo(NO_CONTENT.getStatusCode());
     }
@@ -126,7 +128,8 @@ public class IcechunkTableApi extends PolarisRestApi {
     if (pageSize != null) {
       queryParams.put("pageSize", pageSize);
     }
-    return request(TABLES_PATH, Map.of("cat", catalog, "ns", joinNamespace(namespace)), queryParams)
+    return request(
+            REPOSITORIES_PATH, Map.of("cat", catalog, "ns", joinNamespace(namespace)), queryParams)
         .get();
   }
 
@@ -137,10 +140,10 @@ public class IcechunkTableApi extends PolarisRestApi {
   public Response create(
       String catalog,
       Namespace namespace,
-      CreateIcechunkTableRequest createRequest,
+      CreateIcechunkRepositoryRequest createRequest,
       @Nullable String accessDelegation) {
     return withAccessDelegation(
-            request(TABLES_PATH, Map.of("cat", catalog, "ns", joinNamespace(namespace))),
+            request(REPOSITORIES_PATH, Map.of("cat", catalog, "ns", joinNamespace(namespace))),
             accessDelegation)
         .post(Entity.json(createRequest));
   }
@@ -155,7 +158,10 @@ public class IcechunkTableApi extends PolarisRestApi {
       @Nullable String accessDelegation,
       @Nullable String accessMode) {
     return withAccessDelegation(
-            request(TABLE_PATH, tablePathValues(catalog, id), accessModeParameter(accessMode)),
+            request(
+                REPOSITORY_PATH,
+                repositoryPathValues(catalog, id),
+                accessModeParameter(accessMode)),
             accessDelegation)
         .get();
   }
@@ -163,14 +169,14 @@ public class IcechunkTableApi extends PolarisRestApi {
   /** Sends a credentials request, with a non-null {@code accessMode} as the query parameter. */
   public Response loadCredentials(String catalog, TableIdentifier id, @Nullable String accessMode) {
     return request(
-            TABLE_PATH + "/credentials",
-            tablePathValues(catalog, id),
+            REPOSITORY_PATH + "/credentials",
+            repositoryPathValues(catalog, id),
             accessModeParameter(accessMode))
         .get();
   }
 
   public Response drop(String catalog, TableIdentifier id) {
-    return request(TABLE_PATH, tablePathValues(catalog, id)).delete();
+    return request(REPOSITORY_PATH, repositoryPathValues(catalog, id)).delete();
   }
 
   private static Invocation.Builder withAccessDelegation(
@@ -184,8 +190,9 @@ public class IcechunkTableApi extends PolarisRestApi {
     return accessMode == null ? Map.of() : Map.of("access-mode", accessMode);
   }
 
-  private static Map<String, String> tablePathValues(String catalog, TableIdentifier id) {
-    return Map.of("cat", catalog, "ns", joinNamespace(id.namespace()), "table", id.name());
+  private static Map<String, String> repositoryPathValues(String catalog, TableIdentifier id) {
+    return Map.of(
+        "cat", catalog, "ns", joinNamespace(id.namespace()), "icechunk-repository", id.name());
   }
 
   private static String joinNamespace(Namespace namespace) {

@@ -26,34 +26,34 @@ import java.util.Set;
 import org.apache.iceberg.rest.Endpoint;
 import org.apache.polaris.core.config.FeatureConfiguration;
 import org.apache.polaris.core.config.RealmConfig;
-import org.apache.polaris.core.rest.IcechunkTableEndpoints;
+import org.apache.polaris.core.rest.IcechunkRepositoryEndpoints;
 import org.apache.polaris.service.catalog.spi.CatalogConfigEndpointContributor;
 
 // Advertised right after the generic table endpoints (300) and before the policy endpoints (400).
 @ApplicationScoped
 @Priority(350)
-public class IcechunkTableConfigEndpoints implements CatalogConfigEndpointContributor {
+public class IcechunkRepositoryConfigEndpoints implements CatalogConfigEndpointContributor {
   private final RealmConfig realmConfig;
 
   @Inject
-  public IcechunkTableConfigEndpoints(RealmConfig realmConfig) {
+  public IcechunkRepositoryConfigEndpoints(RealmConfig realmConfig) {
     this.realmConfig = realmConfig;
   }
 
   @Override
   public Set<Endpoint> endpoints() {
-    return getSupportedIcechunkTableEndpoints(realmConfig);
+    return getSupportedIcechunkRepositoryEndpoints(realmConfig);
   }
 
   /**
-   * Get the Icechunk table endpoints. Returns ICECHUNK_TABLE_ENDPOINTS if ENABLE_ICECHUNK_TABLES is
-   * set to true, otherwise, returns an empty set.
+   * Get the Icechunk repository endpoints. Returns ICECHUNK_REPOSITORY_ENDPOINTS if
+   * ENABLE_ICECHUNK_REPOSITORIES is set to true, otherwise, returns an empty set.
    */
-  public static Set<Endpoint> getSupportedIcechunkTableEndpoints(RealmConfig realmConfig) {
-    boolean icechunkTablesEnabled =
-        realmConfig.getConfig(FeatureConfiguration.ENABLE_ICECHUNK_TABLES);
-    return icechunkTablesEnabled
-        ? IcechunkTableEndpoints.ICECHUNK_TABLE_ENDPOINTS
+  public static Set<Endpoint> getSupportedIcechunkRepositoryEndpoints(RealmConfig realmConfig) {
+    boolean icechunkRepositoriesEnabled =
+        realmConfig.getConfig(FeatureConfiguration.ENABLE_ICECHUNK_REPOSITORIES);
+    return icechunkRepositoriesEnabled
+        ? IcechunkRepositoryEndpoints.ICECHUNK_REPOSITORY_ENDPOINTS
         : ImmutableSet.of();
   }
 }

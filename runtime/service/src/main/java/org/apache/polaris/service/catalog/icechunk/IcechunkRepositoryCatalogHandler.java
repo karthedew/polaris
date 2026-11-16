@@ -36,7 +36,7 @@ import org.apache.polaris.core.config.FeatureConfiguration;
 import org.apache.polaris.core.entity.CatalogEntity;
 import org.apache.polaris.core.entity.PolarisEntityConstants;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.persistence.PolarisResolvedPathWrapper;
 import org.apache.polaris.core.persistence.ResolvedPolarisEntity;
 import org.apache.polaris.core.persistence.pagination.Page;
@@ -48,22 +48,23 @@ import org.apache.polaris.service.catalog.common.CatalogHandler;
 import org.apache.polaris.service.catalog.common.CatalogUtils;
 import org.apache.polaris.service.catalog.common.LocationOverlapValidator;
 import org.apache.polaris.service.catalog.io.StorageAccessConfigProvider;
-import org.apache.polaris.service.types.IcechunkTable;
-import org.apache.polaris.service.types.ListIcechunkTablesResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableCredentialsResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.types.IcechunkRepository;
+import org.apache.polaris.service.types.ListIcechunkRepositoriesResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryCredentialsResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 import org.apache.polaris.service.types.StorageAccessConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @PolarisImmutable
 @SuppressWarnings("immutables:incompat")
-public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
-  private static final Logger LOGGER = LoggerFactory.getLogger(IcechunkTableCatalogHandler.class);
+public abstract class IcechunkRepositoryCatalogHandler extends CatalogHandler {
+  private static final Logger LOGGER =
+      LoggerFactory.getLogger(IcechunkRepositoryCatalogHandler.class);
 
   protected abstract StorageAccessConfigProvider storageAccessConfigProvider();
 
-  private IcechunkTableCatalog icechunkTableCatalog;
+  private IcechunkRepositoryCatalog icechunkRepositoryCatalog;
 
   @Override
   protected void initializeCatalog() {
@@ -72,10 +73,10 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
     // manage the contents of external catalogs.
     if (resolvedCatalogEntity.isExternal()
         || resolvedCatalogEntity.getConnectionConfigInfoDpo() != null) {
-      throw new BadRequestException("Icechunk tables are not supported in external catalogs");
+      throw new BadRequestException("Icechunk repositories are not supported in external catalogs");
     }
-    this.icechunkTableCatalog =
-        new IcechunkTableCatalog(
+    this.icechunkRepositoryCatalog =
+        new IcechunkRepositoryCatalog(
             metaStoreManager(),
             callContext(),
             this.resolutionManifest,
@@ -88,26 +89,27 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
                         .createResolutionManifest(polarisPrincipal(), referenceCatalogName)));
   }
 
-  public ListIcechunkTablesResponse listIcechunkTables(
+  public ListIcechunkRepositoriesResponse listIcechunkRepositories(
       Namespace parent, String pageToken, Integer pageSize) {
     PolarisAuthorizableOperation op = PolarisAuthorizableOperation.LIST_TABLES;
     authorizeBasicNamespaceOperationOrThrow(op, parent);
 
     PageToken pageRequest =
         PageToken.build(pageToken, pageSize, maxPageSize(), this::shouldDecodeToken);
-    Page<TableIdentifier> page = icechunkTableCatalog.listIcechunkTables(parent, pageRequest);
+    Page<TableIdentifier> page =
+        icechunkRepositoryCatalog.listIcechunkRepositories(parent, pageRequest);
     rejectIncompleteListing(pageToken, pageSize, page.encodedResponseToken());
-    return ListIcechunkTablesResponse.builder()
+    return ListIcechunkRepositoriesResponse.builder()
         .setIdentifiers(new LinkedHashSet<>(page.items()))
         .setNextPageToken(page.encodedResponseToken())
         .build();
   }
 
   /**
-   * Creates an Icechunk table. With {@code vendCredentials}, the response carries read-write
+   * Creates an Icechunk repository. With {@code vendCredentials}, the response carries read-write
    * credentials for the repository root, so that the caller can initialize the repository.
    */
-  public LoadIcechunkTableResponse createIcechunkTable(
+  public LoadIcechunkRepositoryResponse createIcechunkRepository(
       TableIdentifier identifier,
       String location,
       Map<String, String> properties,
@@ -119,13 +121,13 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
             : PolarisAuthorizableOperation.CREATE_TABLE_DIRECT;
     authorizeCreateTableLikeUnderNamespaceOperationOrThrow(op, identifier);
 
-    IcechunkTableEntity createdEntity =
-        icechunkTableCatalog.createIcechunkTable(identifier, location, properties);
-    LoadIcechunkTableResponse.Builder response =
-        LoadIcechunkTableResponse.builder().setTable(toIcechunkTable(createdEntity));
+    IcechunkRepositoryEntity createdEntity =
+        icechunkRepositoryCatalog.createIcechunkRepository(identifier, location, properties);
+    LoadIcechunkRepositoryResponse.Builder response =
+        LoadIcechunkRepositoryResponse.builder().setRepository(toIcechunkRepository(createdEntity));
     if (vendCredentials) {
-      // The new table is not part of the resolved paths. Append it to the namespace path, so that
-      // the credential vending context names the table.
+      // The new repository is not part of the resolved paths. Append it to the namespace path, so
+      // that the credential vending context names the repository.
       PolarisResolvedPathWrapper namespacePath =
           resolutionManifest.getResolvedPath(ResolvedPathKey.ofNamespace(identifier.namespace()));
       List<ResolvedPolarisEntity> tablePath = new ArrayList<>(namespacePath.getResolvedFullPath());
@@ -134,7 +136,7 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
           vendStorageAccessConfigs(
               identifier,
               createdEntity,
-              storageActions(IcechunkTableAccessMode.READ_WRITE),
+              storageActions(IcechunkRepositoryAccessMode.READ_WRITE),
               refreshCredentialsEndpoint,
               new PolarisResolvedPathWrapper(tablePath),
               namespacePath));
@@ -143,23 +145,24 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
   }
 
   /**
-   * Loads an Icechunk table. With {@code vendCredentials}, the response carries credentials for the
-   * repository root with the access of {@code accessMode}; write access is never granted unless
-   * {@code accessMode} asks for it.
+   * Loads an Icechunk repository. With {@code vendCredentials}, the response carries credentials
+   * for the repository root with the access of {@code accessMode}; write access is never granted
+   * unless {@code accessMode} asks for it.
    */
-  public LoadIcechunkTableResponse loadIcechunkTable(
+  public LoadIcechunkRepositoryResponse loadIcechunkRepository(
       TableIdentifier identifier,
       boolean vendCredentials,
-      IcechunkTableAccessMode accessMode,
+      IcechunkRepositoryAccessMode accessMode,
       Optional<String> refreshCredentialsEndpoint) {
     PolarisAuthorizableOperation op =
         vendCredentials ? delegationOperation(accessMode) : PolarisAuthorizableOperation.LOAD_TABLE;
     resolveAndAuthorizeBasicTableLikeOperationOrThrow(
-        op, PolarisEntitySubType.ICECHUNK_TABLE, identifier);
+        op, PolarisEntitySubType.ICECHUNK_REPOSITORY, identifier);
 
-    IcechunkTableEntity loadedEntity = icechunkTableCatalog.loadIcechunkTable(identifier);
-    LoadIcechunkTableResponse.Builder response =
-        LoadIcechunkTableResponse.builder().setTable(toIcechunkTable(loadedEntity));
+    IcechunkRepositoryEntity loadedEntity =
+        icechunkRepositoryCatalog.loadIcechunkRepository(identifier);
+    LoadIcechunkRepositoryResponse.Builder response =
+        LoadIcechunkRepositoryResponse.builder().setRepository(toIcechunkRepository(loadedEntity));
     if (vendCredentials) {
       response.setStorageAccessConfigs(
           vendStorageAccessConfigs(
@@ -168,38 +171,39 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
     return response.build();
   }
 
-  public LoadIcechunkTableCredentialsResponse loadIcechunkTableCredentials(
+  public LoadIcechunkRepositoryCredentialsResponse loadIcechunkRepositoryCredentials(
       TableIdentifier identifier,
-      IcechunkTableAccessMode accessMode,
+      IcechunkRepositoryAccessMode accessMode,
       Optional<String> refreshCredentialsEndpoint) {
     resolveAndAuthorizeBasicTableLikeOperationOrThrow(
-        delegationOperation(accessMode), PolarisEntitySubType.ICECHUNK_TABLE, identifier);
+        delegationOperation(accessMode), PolarisEntitySubType.ICECHUNK_REPOSITORY, identifier);
 
-    IcechunkTableEntity loadedEntity = icechunkTableCatalog.loadIcechunkTable(identifier);
-    return LoadIcechunkTableCredentialsResponse.builder()
+    IcechunkRepositoryEntity loadedEntity =
+        icechunkRepositoryCatalog.loadIcechunkRepository(identifier);
+    return LoadIcechunkRepositoryCredentialsResponse.builder()
         .setStorageAccessConfigs(
             vendStorageAccessConfigs(
                 identifier, loadedEntity, accessMode, refreshCredentialsEndpoint))
         .build();
   }
 
-  public void dropIcechunkTable(TableIdentifier identifier) {
+  public void dropIcechunkRepository(TableIdentifier identifier) {
     PolarisAuthorizableOperation op = PolarisAuthorizableOperation.DROP_TABLE_WITHOUT_PURGE;
     resolveAndAuthorizeBasicTableLikeOperationOrThrow(
-        op, PolarisEntitySubType.ICECHUNK_TABLE, identifier);
+        op, PolarisEntitySubType.ICECHUNK_REPOSITORY, identifier);
 
-    icechunkTableCatalog.dropIcechunkTable(identifier);
+    icechunkRepositoryCatalog.dropIcechunkRepository(identifier);
   }
 
-  /** Vends credentials for an existing table, whose path was resolved during authorization. */
+  /** Vends credentials for an existing repository, whose path was resolved during authorization. */
   private List<StorageAccessConfig> vendStorageAccessConfigs(
       TableIdentifier identifier,
-      IcechunkTableEntity entity,
-      IcechunkTableAccessMode accessMode,
+      IcechunkRepositoryEntity entity,
+      IcechunkRepositoryAccessMode accessMode,
       Optional<String> refreshCredentialsEndpoint) {
     PolarisResolvedPathWrapper tablePath =
         CatalogUtils.findResolvedStorageEntity(
-            resolutionManifest, identifier, PolarisEntitySubType.ICECHUNK_TABLE);
+            resolutionManifest, identifier, PolarisEntitySubType.ICECHUNK_REPOSITORY);
     return vendStorageAccessConfigs(
         identifier,
         entity,
@@ -210,14 +214,14 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
   }
 
   /**
-   * Vends credentials for the repository root of the table (on Azure Blob endpoints and on ADLS
-   * without a hierarchical namespace, the SAS token covers the whole container). Before every vend,
-   * the root is validated again against the namespace path, so that a root which no longer
-   * satisfies the catalog's location rules gets no credentials.
+   * Vends credentials for the repository root (on Azure Blob endpoints and on ADLS without a
+   * hierarchical namespace, the SAS token covers the whole container). Before every vend, the root
+   * is validated again against the namespace path, so that a root which no longer satisfies the
+   * catalog's location rules gets no credentials.
    */
   private List<StorageAccessConfig> vendStorageAccessConfigs(
       TableIdentifier identifier,
-      IcechunkTableEntity entity,
+      IcechunkRepositoryEntity entity,
       Set<PolarisStorageActions> actions,
       Optional<String> refreshCredentialsEndpoint,
       PolarisResolvedPathWrapper tablePath,
@@ -225,7 +229,7 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
     String root = entity.getBaseLocation();
     if (root == null || root.isBlank()) {
       throw new IllegalStateException(
-          String.format("Icechunk table %s has no location", identifier));
+          String.format("Icechunk repository %s has no location", identifier));
     }
 
     try {
@@ -236,9 +240,9 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
           .atError()
           .addKeyValue(StructuredLogKeys.TABLE_IDENTIFIER, identifier)
           .addKeyValue(StructuredLogKeys.TABLE_LOCATION, root)
-          .log("Icechunk table location validation failed for credential vending");
+          .log("Icechunk repository location validation failed for credential vending");
       throw new ForbiddenException(
-          "Icechunk table '%s' has a location that the catalog no longer allows: %s",
+          "Icechunk repository '%s' has a location that the catalog no longer allows: %s",
           identifier, e.getMessage());
     }
 
@@ -254,7 +258,7 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
           !storageAccessConfig.supportsCredentialVending()
               || realmConfig()
                   .getConfig(FeatureConfiguration.SKIP_CREDENTIAL_SUBSCOPING_INDIRECTION),
-          "Credential vending was requested for table %s, but no credentials are available",
+          "Credential vending was requested for repository %s, but no credentials are available",
           identifier);
       return List.of();
     }
@@ -263,10 +267,10 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
     return List.of(new StorageAccessConfig(root, config));
   }
 
-  private static IcechunkTable toIcechunkTable(IcechunkTableEntity entity) {
+  private static IcechunkRepository toIcechunkRepository(IcechunkRepositoryEntity entity) {
     Map<String, String> properties = new HashMap<>(entity.getPropertiesAsMap());
     properties.remove(PolarisEntityConstants.ENTITY_BASE_LOCATION);
-    return IcechunkTable.builder()
+    return IcechunkRepository.builder()
         .setName(entity.getName())
         .setLocation(entity.getBaseLocation())
         .setProperties(properties)
@@ -274,14 +278,15 @@ public abstract class IcechunkTableCatalogHandler extends CatalogHandler {
   }
 
   private static PolarisAuthorizableOperation delegationOperation(
-      IcechunkTableAccessMode accessMode) {
+      IcechunkRepositoryAccessMode accessMode) {
     return switch (accessMode) {
       case READ -> PolarisAuthorizableOperation.LOAD_TABLE_WITH_READ_DELEGATION;
       case READ_WRITE -> PolarisAuthorizableOperation.LOAD_TABLE_WITH_WRITE_DELEGATION;
     };
   }
 
-  private static Set<PolarisStorageActions> storageActions(IcechunkTableAccessMode accessMode) {
+  private static Set<PolarisStorageActions> storageActions(
+      IcechunkRepositoryAccessMode accessMode) {
     return switch (accessMode) {
       case READ -> Set.of(PolarisStorageActions.READ, PolarisStorageActions.LIST);
       case READ_WRITE ->

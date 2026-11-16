@@ -86,7 +86,7 @@ public class ExceptionUtils {
     return switch (subType) {
       case ICEBERG_VIEW -> "View";
       case GENERIC_TABLE -> "Generic table";
-      case ICECHUNK_TABLE -> "Icechunk table";
+      case ICECHUNK_REPOSITORY -> "Icechunk repository";
       default -> "Table";
     };
   }

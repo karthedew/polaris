@@ -37,105 +37,110 @@ import org.apache.polaris.core.rest.NamespaceUtils;
 import org.apache.polaris.core.rest.PolarisResourcePaths;
 import org.apache.polaris.service.catalog.AccessDelegationMode;
 import org.apache.polaris.service.catalog.CatalogPrefixParser;
-import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkTableApiService;
+import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkRepositoryApiService;
 import org.apache.polaris.service.catalog.common.CatalogAdapter;
 import org.apache.polaris.service.catalog.validation.EntityNameValidator;
 import org.apache.polaris.service.config.ReservedProperties;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
-import org.apache.polaris.service.types.ListIcechunkTablesResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableCredentialsResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
+import org.apache.polaris.service.types.ListIcechunkRepositoriesResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryCredentialsResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 
 @RequestScoped
-public class IcechunkTableCatalogAdapter
-    implements PolarisCatalogIcechunkTableApiService, CatalogAdapter {
+public class IcechunkRepositoryCatalogAdapter
+    implements PolarisCatalogIcechunkRepositoryApiService, CatalogAdapter {
 
   private final RealmConfig realmConfig;
   private final ReservedProperties reservedProperties;
   private final CatalogPrefixParser prefixParser;
-  private final IcechunkTableCatalogHandlerFactory handlerFactory;
+  private final IcechunkRepositoryCatalogHandlerFactory handlerFactory;
 
   @Inject
-  public IcechunkTableCatalogAdapter(
+  public IcechunkRepositoryCatalogAdapter(
       CallContext callContext,
       CatalogPrefixParser prefixParser,
       ReservedProperties reservedProperties,
-      IcechunkTableCatalogHandlerFactory handlerFactory) {
+      IcechunkRepositoryCatalogHandlerFactory handlerFactory) {
     this.realmConfig = callContext.getRealmConfig();
     this.prefixParser = prefixParser;
     this.reservedProperties = reservedProperties;
     this.handlerFactory = handlerFactory;
   }
 
-  private IcechunkTableCatalogHandler newHandler(SecurityContext securityContext, String prefix) {
+  private IcechunkRepositoryCatalogHandler newHandler(
+      SecurityContext securityContext, String prefix) {
     FeatureConfiguration.enforceFeatureEnabledOrThrow(
-        realmConfig, FeatureConfiguration.ENABLE_ICECHUNK_TABLES);
+        realmConfig, FeatureConfiguration.ENABLE_ICECHUNK_REPOSITORIES);
     PolarisPrincipal principal = validatePrincipal(securityContext);
     String catalogName = prefixParser.prefixToCatalogName(prefix);
     return handlerFactory.createHandler(catalogName, principal);
   }
 
   @Override
-  public Response createIcechunkTable(
+  public Response createIcechunkRepository(
       String prefix,
       String namespace,
-      CreateIcechunkTableRequest createIcechunkTableRequest,
-      String polarisIcechunkTableAccessDelegation,
+      CreateIcechunkRepositoryRequest createIcechunkRepositoryRequest,
+      String polarisIcechunkRepositoryAccessDelegation,
       RealmContext realmContext,
       SecurityContext securityContext) {
-    IcechunkTableCatalogHandler handler = newHandler(securityContext, prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, createIcechunkTableRequest.getName());
+    IcechunkRepositoryCatalogHandler handler = newHandler(securityContext, prefix);
+    TableIdentifier identifier =
+        repositoryIdentifier(namespace, createIcechunkRepositoryRequest.getName());
     EntityNameValidator.validateIdentifier(identifier);
-    String location = createIcechunkTableRequest.getLocation();
+    String location = createIcechunkRepositoryRequest.getLocation();
     if (location == null || location.isBlank()) {
-      throw new BadRequestException("Icechunk table location is required");
+      throw new BadRequestException("Icechunk repository location is required");
     }
-    if (createIcechunkTableRequest
+    if (createIcechunkRepositoryRequest
         .getProperties()
         .containsKey(PolarisEntityConstants.ENTITY_BASE_LOCATION)) {
       throw new BadRequestException(
-          "Icechunk table properties must not contain '%s'; the repository root goes in the "
+          "Icechunk repository properties must not contain '%s'; the repository root goes in the "
               + "location field",
           PolarisEntityConstants.ENTITY_BASE_LOCATION);
     }
     Map<String, String> properties =
-        reservedProperties.removeReservedProperties(createIcechunkTableRequest.getProperties());
-    boolean vendCredentials = isVendedCredentialsRequested(polarisIcechunkTableAccessDelegation);
+        reservedProperties.removeReservedProperties(
+            createIcechunkRepositoryRequest.getProperties());
+    boolean vendCredentials =
+        isVendedCredentialsRequested(polarisIcechunkRepositoryAccessDelegation);
     // Create vends read-write credentials, so a refresh must ask for the same access.
     Optional<String> refreshCredentialsEndpoint =
         vendCredentials
             ? Optional.of(
-                refreshCredentialsEndpoint(prefix, identifier, IcechunkTableAccessMode.READ_WRITE))
+                refreshCredentialsEndpoint(
+                    prefix, identifier, IcechunkRepositoryAccessMode.READ_WRITE))
             : Optional.empty();
-    LoadIcechunkTableResponse response =
-        handler.createIcechunkTable(
+    LoadIcechunkRepositoryResponse response =
+        handler.createIcechunkRepository(
             identifier, location, properties, vendCredentials, refreshCredentialsEndpoint);
     return Response.ok(response).build();
   }
 
   @Override
-  public Response dropIcechunkTable(
+  public Response dropIcechunkRepository(
       String prefix,
       String namespace,
-      String icechunkTable,
+      String icechunkRepository,
       RealmContext realmContext,
       SecurityContext securityContext) {
-    IcechunkTableCatalogHandler handler = newHandler(securityContext, prefix);
-    handler.dropIcechunkTable(tableIdentifier(namespace, icechunkTable));
+    IcechunkRepositoryCatalogHandler handler = newHandler(securityContext, prefix);
+    handler.dropIcechunkRepository(repositoryIdentifier(namespace, icechunkRepository));
     return Response.noContent().build();
   }
 
   @Override
-  public Response listIcechunkTables(
+  public Response listIcechunkRepositories(
       String prefix,
       String namespace,
       String pageToken,
       Integer pageSize,
       RealmContext realmContext,
       SecurityContext securityContext) {
-    IcechunkTableCatalogHandler handler = newHandler(securityContext, prefix);
-    ListIcechunkTablesResponse response =
-        handler.listIcechunkTables(
+    IcechunkRepositoryCatalogHandler handler = newHandler(securityContext, prefix);
+    ListIcechunkRepositoriesResponse response =
+        handler.listIcechunkRepositories(
             NamespaceUtils.splitNamespace(namespace, NamespaceUtils.DEFAULT_NAMESPACE_SEPARATOR),
             pageToken,
             pageSize);
@@ -143,45 +148,47 @@ public class IcechunkTableCatalogAdapter
   }
 
   @Override
-  public Response loadIcechunkTable(
+  public Response loadIcechunkRepository(
       String prefix,
       String namespace,
-      String icechunkTable,
-      String polarisIcechunkTableAccessDelegation,
+      String icechunkRepository,
+      String polarisIcechunkRepositoryAccessDelegation,
       String accessMode,
       RealmContext realmContext,
       SecurityContext securityContext) {
-    IcechunkTableCatalogHandler handler = newHandler(securityContext, prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, icechunkTable);
-    boolean vendCredentials = isVendedCredentialsRequested(polarisIcechunkTableAccessDelegation);
-    IcechunkTableAccessMode mode = IcechunkTableAccessMode.fromQueryValue(accessMode);
+    IcechunkRepositoryCatalogHandler handler = newHandler(securityContext, prefix);
+    TableIdentifier identifier = repositoryIdentifier(namespace, icechunkRepository);
+    boolean vendCredentials =
+        isVendedCredentialsRequested(polarisIcechunkRepositoryAccessDelegation);
+    IcechunkRepositoryAccessMode mode = IcechunkRepositoryAccessMode.fromQueryValue(accessMode);
     Optional<String> refreshCredentialsEndpoint =
         vendCredentials
             ? Optional.of(refreshCredentialsEndpoint(prefix, identifier, mode))
             : Optional.empty();
-    LoadIcechunkTableResponse response =
-        handler.loadIcechunkTable(identifier, vendCredentials, mode, refreshCredentialsEndpoint);
+    LoadIcechunkRepositoryResponse response =
+        handler.loadIcechunkRepository(
+            identifier, vendCredentials, mode, refreshCredentialsEndpoint);
     return Response.ok(response).build();
   }
 
   @Override
-  public Response loadIcechunkTableCredentials(
+  public Response loadIcechunkRepositoryCredentials(
       String prefix,
       String namespace,
-      String icechunkTable,
+      String icechunkRepository,
       String accessMode,
       RealmContext realmContext,
       SecurityContext securityContext) {
-    IcechunkTableCatalogHandler handler = newHandler(securityContext, prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, icechunkTable);
-    IcechunkTableAccessMode mode = IcechunkTableAccessMode.fromQueryValue(accessMode);
-    LoadIcechunkTableCredentialsResponse response =
-        handler.loadIcechunkTableCredentials(
+    IcechunkRepositoryCatalogHandler handler = newHandler(securityContext, prefix);
+    TableIdentifier identifier = repositoryIdentifier(namespace, icechunkRepository);
+    IcechunkRepositoryAccessMode mode = IcechunkRepositoryAccessMode.fromQueryValue(accessMode);
+    LoadIcechunkRepositoryCredentialsResponse response =
+        handler.loadIcechunkRepositoryCredentials(
             identifier, mode, Optional.of(refreshCredentialsEndpoint(prefix, identifier, mode)));
     return Response.ok(response).build();
   }
 
-  private static TableIdentifier tableIdentifier(String namespace, String name) {
+  private static TableIdentifier repositoryIdentifier(String namespace, String name) {
     return TableIdentifier.of(
         NamespaceUtils.splitNamespace(namespace, NamespaceUtils.DEFAULT_NAMESPACE_SEPARATOR), name);
   }
@@ -199,15 +206,15 @@ public class IcechunkTableCatalogAdapter
       return true;
     }
     throw new BadRequestException(
-        "Unsupported access delegation mode '%s'; Icechunk tables support only %s",
+        "Unsupported access delegation mode '%s'; Icechunk repositories support only %s",
         accessDelegation, AccessDelegationMode.VENDED_CREDENTIALS.protocolValue());
   }
 
-  /** The credentials endpoint of the table, relative to the catalog API base URI. */
+  /** The credentials endpoint of the repository, relative to the catalog API base URI. */
   private static String refreshCredentialsEndpoint(
-      String prefix, TableIdentifier identifier, IcechunkTableAccessMode accessMode) {
+      String prefix, TableIdentifier identifier, IcechunkRepositoryAccessMode accessMode) {
     return new PolarisResourcePaths(prefix, NamespaceUtils.DEFAULT_NAMESPACE_SEPARATOR_ENCODED)
-            .icechunkTableCredentials(identifier)
+            .icechunkRepositoryCredentials(identifier)
         + "?access-mode="
         + accessMode.queryValue();
   }

@@ -470,8 +470,8 @@ public interface PolarisMetaStoreManager
 
   /**
    * Check whether the base location of the specified location-bearing entity (an Iceberg table or
-   * view, an Icechunk table, or a namespace) overlaps the base location of another such entity in
-   * the same catalog. The check is not limited to entities under the same parent; see {@link
+   * view, an Icechunk repository, or a namespace) overlaps the base location of another such entity
+   * in the same catalog. The check is not limited to entities under the same parent; see {@link
    * BasePersistence#hasOverlappingSiblings} for the exact semantics. Implementations should avoid
    * checking the entity against itself in case of updates or renames.
    *

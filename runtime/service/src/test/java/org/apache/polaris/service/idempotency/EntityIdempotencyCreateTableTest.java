@@ -42,7 +42,7 @@ import org.apache.polaris.core.admin.model.StorageConfigInfo;
 import org.apache.polaris.core.entity.PolarisBaseEntity;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.persistence.PolarisMetaStoreManager;
 import org.apache.polaris.service.TestServices;
 import org.junit.jupiter.api.Test;
@@ -142,23 +142,24 @@ public class EntityIdempotencyCreateTableTest {
   }
 
   @Test
-  void keyForExistingIcechunkTableConflicts(@TempDir Path tmpDir) {
+  void keyForExistingIcechunkRepositoryConflicts(@TempDir Path tmpDir) {
     TestServices services = newServicesWithIdempotency();
     setUpCatalogAndNamespace(services, tmpDir);
     String catalogLocation = tmpDir.resolve(CATALOG).toAbsolutePath().toUri().toString();
-    createIcechunkTable(services, "repo", catalogLocation + "/" + NAMESPACE + "/repo/");
+    createIcechunkRepository(services, "repo", catalogLocation + "/" + NAMESPACE + "/repo/");
 
-    // Only an Iceberg table can match a replay; a name held by an Icechunk table is a genuine
+    // Only an Iceberg table can match a replay; a name held by an Icechunk repository is a genuine
     // conflict.
     CreateTableRequest request =
         CreateTableRequest.builder().withName("repo").withSchema(SCHEMA).build();
     assertThatThrownBy(() -> createTable(services, request, IDEMPOTENCY_KEY))
         .isInstanceOf(AlreadyExistsException.class)
-        .hasMessage("Icechunk table with same name already exists: %s.repo", NAMESPACE);
+        .hasMessage("Icechunk repository with same name already exists: %s.repo", NAMESPACE);
   }
 
-  /** Stores an Icechunk table directly in the metastore. */
-  private static void createIcechunkTable(TestServices services, String name, String location) {
+  /** Stores an Icechunk repository directly in the metastore. */
+  private static void createIcechunkRepository(
+      TestServices services, String name, String location) {
     PolarisMetaStoreManager metaStoreManager = services.metaStoreManager();
     PolarisCallContext callContext = services.newCallContext();
     PolarisBaseEntity catalogEntity =
@@ -179,8 +180,8 @@ public class EntityIdempotencyCreateTableTest {
                 PolarisEntitySubType.NULL_SUBTYPE,
                 NAMESPACE)
             .getEntity();
-    IcechunkTableEntity table =
-        new IcechunkTableEntity.Builder(TableIdentifier.of(NAMESPACE, name))
+    IcechunkRepositoryEntity table =
+        new IcechunkRepositoryEntity.Builder(TableIdentifier.of(NAMESPACE, name))
             .setId(metaStoreManager.generateNewEntityId(callContext).getId())
             .setCatalogId(catalogEntity.getId())
             .setParentId(namespaceEntity.getId())

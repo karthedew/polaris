@@ -154,7 +154,7 @@ public abstract class BasePolarisMetaStoreManagerTest {
   }
 
   @Test
-  protected void testIcechunkTableLifecycle() {
+  protected void testIcechunkRepositoryLifecycle() {
     PolarisMetaStoreManager metaStoreManager = polarisTestMetaStoreManager.polarisMetaStoreManager;
     PolarisCallContext callCtx = polarisTestMetaStoreManager.polarisCallContext;
     PolarisBaseEntity catalog = polarisTestMetaStoreManager.createTestCatalog("icechunk-catalog");
@@ -166,7 +166,7 @@ public abstract class BasePolarisMetaStoreManagerTest {
         polarisTestMetaStoreManager.createEntity(
             path,
             PolarisEntityType.TABLE_LIKE,
-            PolarisEntitySubType.ICECHUNK_TABLE,
+            PolarisEntitySubType.ICECHUNK_REPOSITORY,
             "repo",
             Map.of(
                 PolarisEntityConstants.ENTITY_BASE_LOCATION,
@@ -175,14 +175,15 @@ public abstract class BasePolarisMetaStoreManagerTest {
                 "original"));
 
     for (PolarisEntitySubType subType :
-        List.of(PolarisEntitySubType.ICECHUNK_TABLE, PolarisEntitySubType.ANY_SUBTYPE)) {
+        List.of(PolarisEntitySubType.ICECHUNK_REPOSITORY, PolarisEntitySubType.ANY_SUBTYPE)) {
       PolarisBaseEntity stored =
           metaStoreManager
               .readEntityByName(callCtx, path, PolarisEntityType.TABLE_LIKE, subType, "repo")
               .getEntity();
       Assertions.assertThat(stored).isNotNull();
       Assertions.assertThat(stored.getId()).isEqualTo(table.getId());
-      Assertions.assertThat(stored.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_TABLE);
+      Assertions.assertThat(stored.getSubType())
+          .isEqualTo(PolarisEntitySubType.ICECHUNK_REPOSITORY);
       Assertions.assertThat(stored.getPropertiesAsMap()).isEqualTo(table.getPropertiesAsMap());
       Assertions.assertThat(
               metaStoreManager.listFullEntitiesAll(
@@ -238,7 +239,7 @@ public abstract class BasePolarisMetaStoreManagerTest {
             .loadEntity(callCtx, catalog.getId(), table.getId(), PolarisEntityType.TABLE_LIKE)
             .getEntity();
     Assertions.assertThat(stored).isNotNull();
-    Assertions.assertThat(stored.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_TABLE);
+    Assertions.assertThat(stored.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_REPOSITORY);
     Assertions.assertThat(stored.getPropertiesAsMap()).isEqualTo(relocated.getPropertiesAsMap());
     Assertions.assertThat(
             metaStoreManager.dropEntityIfExists(callCtx, path, stored, null, false).isSuccess())

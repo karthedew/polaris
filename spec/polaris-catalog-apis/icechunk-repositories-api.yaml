@@ -19,23 +19,23 @@
 
 ---
 paths:
-  /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables:
+  /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories:
     parameters:
       - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/prefix'
       - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/namespace'
 
     get:
       tags:
-        - Icechunk Table API
-      summary: List all Icechunk table identifiers underneath a given namespace
-      description: Return all Icechunk table identifiers under this namespace
-      operationId: listIcechunkTables
+        - Icechunk Repository API
+      summary: List all Icechunk repository identifiers underneath a given namespace
+      description: Return all Icechunk repository identifiers under this namespace
+      operationId: listIcechunkRepositories
       parameters:
         - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/page-token'
         - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/page-size'
       responses:
         200:
-          $ref: '#/components/responses/ListIcechunkTablesResponse'
+          $ref: '#/components/responses/ListIcechunkRepositoriesResponse'
         400:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/BadRequestErrorResponse'
         401:
@@ -58,34 +58,34 @@ paths:
 
     post:
       tags:
-        - Icechunk Table API
-      summary: Create an Icechunk table under the given namespace
+        - Icechunk Repository API
+      summary: Create an Icechunk repository under the given namespace
       description: |
-        Register an Icechunk repository as a table under the given namespace, and return the created
-        table information as a response. Polaris stores the table name, the repository root
+        Register an Icechunk repository under the given namespace, and return the created
+        repository information as a response. Polaris stores the repository name, the root
         `location` and the properties. It does not read, initialize or modify the repository.
 
         The catalog must allow client-specified table locations, otherwise the request fails with
         400 Bad Request. A `location` that breaks one of the rules described in
-        `CreateIcechunkTableRequest` is rejected with 403 Forbidden.
+        `CreateIcechunkRepositoryRequest` is rejected with 403 Forbidden.
 
-        If the `Polaris-Icechunk-Table-Access-Delegation` header is present, the response carries
+        If the `Polaris-Icechunk-Repository-Access-Delegation` header is present, the response carries
         read-write storage credentials for the repository root, so that the client can initialize the
         repository; the header description lists when no credentials are returned. This requires the
-        `TABLE_WRITE_DATA` privilege in addition to `TABLE_CREATE`. Polaris registers the table before
-        it vends the credentials: if vending fails, the request fails, but the table stays registered.
-      operationId: createIcechunkTable
+        `TABLE_WRITE_DATA` privilege in addition to `TABLE_CREATE`. Polaris registers the repository before
+        it vends the credentials: if vending fails, the request fails, but the repository stays registered.
+      operationId: createIcechunkRepository
       parameters:
-        - $ref: '#/components/parameters/polaris-icechunk-table-access-delegation'
+        - $ref: '#/components/parameters/polaris-icechunk-repository-access-delegation'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateIcechunkTableRequest'
+              $ref: '#/components/schemas/CreateIcechunkRepositoryRequest'
       responses:
         200:
-          $ref: '#/components/responses/CreateIcechunkTableResponse'
+          $ref: '#/components/responses/CreateIcechunkRepositoryResponse'
         400:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/BadRequestErrorResponse'
         401:
@@ -103,7 +103,7 @@ paths:
                   $ref: '../iceberg-rest-catalog-open-api.yaml#/components/examples/NoSuchNamespaceError'
         409:
           description:
-            Conflict - A table with the same name already exists under the given namespace. The name is
+            Conflict - A table-like entity with the same name already exists under the given namespace. The name is
             shared with Iceberg tables, Iceberg views and generic tables.
           content:
             application/json:
@@ -117,30 +117,30 @@ paths:
         5XX:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/ServerErrorResponse'
 
-  /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables/{icechunk-table}:
+  /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories/{icechunk-repository}:
     parameters:
       - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/prefix'
       - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/namespace'
-      - $ref: '#/components/parameters/icechunk-table'
+      - $ref: '#/components/parameters/icechunk-repository'
 
     get:
       tags:
-        - Icechunk Table API
-      summary: Load an Icechunk table under the given namespace from the catalog
-      operationId: loadIcechunkTable
+        - Icechunk Repository API
+      summary: Load an Icechunk repository under the given namespace from the catalog
+      operationId: loadIcechunkRepository
       description: |
-        Load an Icechunk table from the catalog under the given namespace.
+        Load an Icechunk repository from the catalog under the given namespace.
 
-        The response contains the table name, the repository root `location` and the properties
-        passed during create. If the `Polaris-Icechunk-Table-Access-Delegation` header is present,
+        The response contains the repository name, the root `location` and the properties
+        passed during create. If the `Polaris-Icechunk-Repository-Access-Delegation` header is present,
         the response also carries storage credentials for the repository root, with the access
         selected by `access-mode`. Without the header, no credentials are vended.
       parameters:
-        - $ref: '#/components/parameters/polaris-icechunk-table-access-delegation'
-        - $ref: '#/components/parameters/icechunk-table-access-mode'
+        - $ref: '#/components/parameters/polaris-icechunk-repository-access-delegation'
+        - $ref: '#/components/parameters/icechunk-repository-access-mode'
       responses:
         200:
-          $ref: '#/components/responses/LoadIcechunkTableResponse'
+          $ref: '#/components/responses/LoadIcechunkRepositoryResponse'
         400:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/BadRequestErrorResponse'
         401:
@@ -149,7 +149,7 @@ paths:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/ForbiddenResponse'
         404:
           description:
-            Not Found - NoSuchTableError, Icechunk table to load does not exist
+            Not Found - NoSuchTableError, Icechunk repository to load does not exist
           content:
             application/json:
               schema:
@@ -164,11 +164,11 @@ paths:
 
     delete:
       tags:
-        - Icechunk Table API
-      summary: Drop an Icechunk table under the given namespace from the catalog
-      operationId: dropIcechunkTable
+        - Icechunk Repository API
+      summary: Drop an Icechunk repository under the given namespace from the catalog
+      operationId: dropIcechunkRepository
       description:
-        Remove an Icechunk table under the given namespace from the catalog. The repository and its
+        Remove an Icechunk repository registration under the given namespace from the catalog. The repository and its
         contents in storage are left untouched.
       responses:
         204:
@@ -181,7 +181,7 @@ paths:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/ForbiddenResponse'
         404:
           description:
-            Not Found - NoSuchTableError, Icechunk table to drop does not exist
+            Not Found - NoSuchTableError, Icechunk repository to drop does not exist
           content:
             application/json:
               schema:
@@ -194,29 +194,29 @@ paths:
         5XX:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/ServerErrorResponse'
 
-  /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables/{icechunk-table}/credentials:
+  /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories/{icechunk-repository}/credentials:
     parameters:
       - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/prefix'
       - $ref: '../iceberg-rest-catalog-open-api.yaml#/components/parameters/namespace'
-      - $ref: '#/components/parameters/icechunk-table'
+      - $ref: '#/components/parameters/icechunk-repository'
 
     get:
       tags:
-        - Icechunk Table API
-      summary: Load vended storage credentials for an Icechunk table
-      operationId: loadIcechunkTableCredentials
+        - Icechunk Repository API
+      summary: Load vended storage credentials for an Icechunk repository
+      operationId: loadIcechunkRepositoryCredentials
       description: |
-        Return storage credentials for the repository root of the Icechunk table, with the access
+        Return storage credentials for the root of the Icechunk repository, with the access
         selected by `access-mode`.
 
         Clients call this endpoint to refresh credentials before they expire. The refresh endpoint
         key in vended configurations, such as `client.refresh-credentials-endpoint` for S3, points
         here and includes the granted `access-mode`. Every call is authorized again.
       parameters:
-        - $ref: '#/components/parameters/icechunk-table-access-mode'
+        - $ref: '#/components/parameters/icechunk-repository-access-mode'
       responses:
         200:
-          $ref: '#/components/responses/LoadIcechunkTableCredentialsResponse'
+          $ref: '#/components/responses/LoadIcechunkRepositoryCredentialsResponse'
         400:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/BadRequestErrorResponse'
         401:
@@ -225,7 +225,7 @@ paths:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/ForbiddenResponse'
         404:
           description:
-            Not Found - NoSuchTableError, Icechunk table to load credentials for does not exist
+            Not Found - NoSuchTableError, Icechunk repository to load credentials for does not exist
           content:
             application/json:
               schema:
@@ -240,17 +240,17 @@ paths:
 
 components:
   parameters:
-    icechunk-table:
-      name: icechunk-table
+    icechunk-repository:
+      name: icechunk-repository
       in: path
-      description: An Icechunk table name
+      description: An Icechunk repository name
       required: true
       schema:
         type: string
       example: "sales"
 
-    polaris-icechunk-table-access-delegation:
-      name: Polaris-Icechunk-Table-Access-Delegation
+    polaris-icechunk-repository-access-delegation:
+      name: Polaris-Icechunk-Repository-Access-Delegation
       in: header
       description: >
         Optional header indicating that the client wants delegated access to the
@@ -273,12 +273,12 @@ components:
       explode: false
       example: "vended-credentials"
 
-    icechunk-table-access-mode:
+    icechunk-repository-access-mode:
       name: access-mode
       in: query
       description: |
         The storage access to vend. It applies only when credentials are vended: when an Icechunk
-        table is loaded with the `Polaris-Icechunk-Table-Access-Delegation` header, and on the
+        repository is loaded with the `Polaris-Icechunk-Repository-Access-Delegation` header, and on the
         credentials endpoint.
 
         - `read` (default): read and list access to the repository prefix. Requires the
@@ -298,31 +298,31 @@ components:
         default: read
 
   schemas:
-    CreateIcechunkTableRequest:
+    CreateIcechunkRepositoryRequest:
       type: object
       description: |
-        Request to register an Icechunk repository as a table.
+        Request to register an Icechunk repository in the catalog.
 
-        - `name` (REQUIRED): name for the Icechunk table
+        - `name` (REQUIRED): name for the Icechunk repository
 
         - `location` (REQUIRED): root URI of the Icechunk repository. For example:
           s3://<my-bucket>/path/to/repo/. Polaris appends a trailing `/` if it is missing. The
-          location cannot be changed after the table is created, and it must follow these rules:
+          location cannot be changed after the repository is registered, and it must follow these rules:
           - It must lie within the catalog's allowed locations.
           - It must lie under the namespace location, unless unstructured table locations are
             enabled for the catalog.
           - Unless overlapping table locations are allowed for the catalog, it must not equal the
             location of its namespace or of a parent namespace, and it must not overlap the
-            location of another Iceberg table, Icechunk table or namespace, or, when the list-based
+            location of another Iceberg table, Icechunk repository or namespace, or, when the list-based
             check runs, of a generic table that has a location. Without the optimized sibling check
             (`OPTIMIZED_SIBLING_CHECK`), only the entities under the same namespace, including a
-            namespace with the same name as the table, and the parent namespaces are compared.
+            namespace with the same name as the repository, and the parent namespaces are compared.
             Sibling Iceberg tables' `write.data.path` and `write.metadata.path` are also compared.
             With the optimized sibling check, base locations are checked across the catalog; when
             unstructured table locations are allowed, the list-based check also runs to cover
             sibling tables' write paths.
 
-        - `properties` (OPTIONAL): properties for the Icechunk table. They must not contain the key
+        - `properties` (OPTIONAL): properties for the Icechunk repository. They must not contain the key
           `location`; the repository root goes in the `location` field.
       required:
         - name
@@ -337,17 +337,17 @@ components:
           additionalProperties:
             type: string
 
-    IcechunkTable:
+    IcechunkRepository:
       type: object
       description: |
-        Icechunk table information.
+        Icechunk repository information.
 
-        - `name` (REQUIRED): name for the Icechunk table
+        - `name` (REQUIRED): name for the Icechunk repository
 
         - `location` (REQUIRED): root URI of the Icechunk repository, ending with `/`. For example:
           s3://<my-bucket>/path/to/repo/. It is the `prefix` of the vended storage configurations.
 
-        - `properties` (OPTIONAL): properties for the Icechunk table passed on creation. They never
+        - `properties` (OPTIONAL): properties for the Icechunk repository passed on creation. They never
           contain the key `location`.
       required:
         - name
@@ -362,14 +362,14 @@ components:
           additionalProperties:
             type: string
 
-    LoadIcechunkTableResponse:
-      description: Result used when an Icechunk table is successfully created or loaded.
+    LoadIcechunkRepositoryResponse:
+      description: Result used when an Icechunk repository is successfully created or loaded.
       type: object
       required:
-        - table
+        - repository
       properties:
-        table:
-          $ref: '#/components/schemas/IcechunkTable'
+        repository:
+          $ref: '#/components/schemas/IcechunkRepository'
         storage-access-configs:
           type: array
           description: |
@@ -393,7 +393,7 @@ components:
               - `client.region`: region to configure the client for making requests to S3; only when
                 the catalog's storage configuration sets a region
               - `client.refresh-credentials-endpoint`: the path, relative to the catalog API base URI,
-                of the credentials endpoint of this Icechunk table, including the granted
+                of the credentials endpoint of this Icechunk repository, including the granted
                 `access-mode`
 
             For GCS, the equivalent keys are `gcs.oauth2.token`, `gcs.oauth2.token-expires-at` and
@@ -404,8 +404,8 @@ components:
           items:
             $ref: './generic-tables-api.yaml#/components/schemas/StorageAccessConfig'
 
-    LoadIcechunkTableCredentialsResponse:
-      description: Result used when the storage credentials of an Icechunk table are successfully loaded.
+    LoadIcechunkRepositoryCredentialsResponse:
+      description: Result used when the storage credentials of an Icechunk repository are successfully loaded.
       type: object
       required:
         - storage-access-configs
@@ -415,11 +415,11 @@ components:
           description: |
             Storage configurations required to access the Icechunk repository. They have the same
             prefix and the same `config` keys as `storage-access-configs` in
-            `LoadIcechunkTableResponse`.
+            `LoadIcechunkRepositoryResponse`.
           items:
             $ref: './generic-tables-api.yaml#/components/schemas/StorageAccessConfig'
 
-    ListIcechunkTablesResponse:
+    ListIcechunkRepositoriesResponse:
       type: object
       properties:
         next-page-token:
@@ -432,33 +432,33 @@ components:
 
   responses:
 
-    LoadIcechunkTableResponse:
-      description: Table result if an Icechunk table is successfully loaded.
+    LoadIcechunkRepositoryResponse:
+      description: Repository result if an Icechunk repository is successfully loaded.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/LoadIcechunkTableResponse'
+            $ref: '#/components/schemas/LoadIcechunkRepositoryResponse'
 
 
-    CreateIcechunkTableResponse:
-      description: Table result if an Icechunk table is successfully created.
+    CreateIcechunkRepositoryResponse:
+      description: Repository result if an Icechunk repository is successfully created.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/LoadIcechunkTableResponse'
+            $ref: '#/components/schemas/LoadIcechunkRepositoryResponse'
 
 
-    ListIcechunkTablesResponse:
-      description: List of Icechunk table identifiers.
+    ListIcechunkRepositoriesResponse:
+      description: List of Icechunk repository identifiers.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ListIcechunkTablesResponse'
+            $ref: '#/components/schemas/ListIcechunkRepositoriesResponse'
 
 
-    LoadIcechunkTableCredentialsResponse:
-      description: Storage credentials for the repository root of an Icechunk table.
+    LoadIcechunkRepositoryCredentialsResponse:
+      description: Storage credentials for the root of an Icechunk repository.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/LoadIcechunkTableCredentialsResponse'
+            $ref: '#/components/schemas/LoadIcechunkRepositoryCredentialsResponse'

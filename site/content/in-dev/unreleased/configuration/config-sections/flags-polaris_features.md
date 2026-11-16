@@ -329,9 +329,9 @@ If true, the generic-tables endpoints are enabled
 
 ---
 
-##### `polaris.features."ENABLE_ICECHUNK_TABLES"`
+##### `polaris.features."ENABLE_ICECHUNK_REPOSITORIES"`
 
-If true, the Icechunk table endpoints are enabled. Enable this only after every Polaris node that shares the metastore runs a version that supports Icechunk table entities.
+If true, the Icechunk repository endpoints are enabled. Enable this only after every Polaris node that shares the metastore runs a version that supports Icechunk repository entities.
 
 - **Type:** `Boolean`
 - **Default:** `false`
@@ -507,7 +507,7 @@ How many times to retry refreshing metadata when the previous error was retryabl
 
 ##### `polaris.features."OPTIMIZED_SIBLING_CHECK"`
 
-When set, Polaris uses an index to check overlap against base locations of Iceberg tables and views, Icechunk tables, and namespaces across the catalog. If ALLOW_UNSTRUCTURED_TABLE_LOCATION is enabled (or the catalog is external), siblings are still listed when the index finds no conflict, to check sibling tables' write.data.path and write.metadata.path properties. Only enable it when the required index and backfill state is known to be correct. Locations written by Polaris always end with a slash; locations stored by older versions without one are still handled. Supported by the JDBC and NoSQL metastore implementations.
+When set, Polaris uses an index to check overlap against base locations of Iceberg tables and views, Icechunk repositories, and namespaces across the catalog. If ALLOW_UNSTRUCTURED_TABLE_LOCATION is enabled (or the catalog is external), siblings are still listed when the index finds no conflict, to check sibling tables' write.data.path and write.metadata.path properties. Only enable it when the required index and backfill state is known to be correct. Locations written by Polaris always end with a slash; locations stored by older versions without one are still handled. Supported by the JDBC and NoSQL metastore implementations.
 
 - **Type:** `Boolean`
 - **Default:** `false`

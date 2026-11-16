@@ -40,7 +40,7 @@ import org.apache.polaris.persistence.nosql.coretypes.catalog.CatalogStateObj;
 import org.apache.polaris.persistence.nosql.coretypes.content.GenericTableObj;
 import org.apache.polaris.persistence.nosql.coretypes.content.IcebergTableObj;
 import org.apache.polaris.persistence.nosql.coretypes.content.IcebergViewObj;
-import org.apache.polaris.persistence.nosql.coretypes.content.IcechunkTableObj;
+import org.apache.polaris.persistence.nosql.coretypes.content.IcechunkRepositoryObj;
 import org.apache.polaris.persistence.nosql.coretypes.content.TableLikeObj;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -160,10 +160,11 @@ public class TestTableLikeMapping extends BaseTestMapping {
                                         "format")))));
           }
         },
-        new TableLikeParameter(PolarisEntitySubType.ICECHUNK_TABLE, IcechunkTableObj.TYPE) {
+        new TableLikeParameter(
+            PolarisEntitySubType.ICECHUNK_REPOSITORY, IcechunkRepositoryObj.TYPE) {
           @Override
-          public IcechunkTableObj.Builder objBuilder() {
-            return IcechunkTableObj.builder();
+          public IcechunkRepositoryObj.Builder objBuilder() {
+            return IcechunkRepositoryObj.builder();
           }
 
           @Override

@@ -102,12 +102,12 @@ public final class Profiles {
     }
   }
 
-  public static class IcechunkTableFileIntegrationProfile extends DefaultProfile {
+  public static class IcechunkRepositoryFileIntegrationProfile extends DefaultProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
       return ImmutableMap.<String, String>builder()
           .putAll(super.getConfigOverrides())
-          .put("polaris.features.\"ENABLE_ICECHUNK_TABLES\"", "true")
+          .put("polaris.features.\"ENABLE_ICECHUNK_REPOSITORIES\"", "true")
           .build();
     }
   }
@@ -159,7 +159,7 @@ public final class Profiles {
           .putAll(super.getConfigOverrides())
           .put("polaris.features.\"ALLOW_EXTERNAL_METADATA_FILE_LOCATION\"", "true")
           .put("polaris.features.\"ENABLE_GENERIC_TABLES\"", "true")
-          .put("polaris.features.\"ENABLE_ICECHUNK_TABLES\"", "true")
+          .put("polaris.features.\"ENABLE_ICECHUNK_REPOSITORIES\"", "true")
           .put(
               "polaris.features.\"ENFORCE_PRINCIPAL_CREDENTIAL_ROTATION_REQUIRED_CHECKING\"",
               "true")

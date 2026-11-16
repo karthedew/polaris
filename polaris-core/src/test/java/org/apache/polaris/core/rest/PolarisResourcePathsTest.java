@@ -106,7 +106,7 @@ public class PolarisResourcePathsTest {
     Assertions.assertThat(credentialsPath).isEqualTo(expectedPath);
   }
 
-  static Stream<Arguments> icechunkTableIdentifiers() {
+  static Stream<Arguments> icechunkRepositoryIdentifiers() {
     return Stream.of(
         Arguments.of(TableIdentifier.of(Namespace.of("ns1"), "test-table"), "ns1", "test-table"),
         Arguments.of(
@@ -120,36 +120,37 @@ public class PolarisResourcePathsTest {
   }
 
   @ParameterizedTest
-  @MethodSource("icechunkTableIdentifiers")
-  public void testIcechunkTablesPath(
+  @MethodSource("icechunkRepositoryIdentifiers")
+  public void testIcechunkRepositoriesPath(
       TableIdentifier ident, String encodedNamespace, String encodedName) {
-    String icechunkTablesPath = paths.icechunkTables(ident.namespace());
+    String icechunkRepositoriesPath = paths.icechunkRepositories(ident.namespace());
     String expectedPath =
-        String.format("polaris/v1/%s/namespaces/%s/icechunk-tables", testPrefix, encodedNamespace);
-    Assertions.assertThat(icechunkTablesPath).isEqualTo(expectedPath);
+        String.format(
+            "polaris/v1/%s/namespaces/%s/icechunk-repositories", testPrefix, encodedNamespace);
+    Assertions.assertThat(icechunkRepositoriesPath).isEqualTo(expectedPath);
   }
 
   @ParameterizedTest
-  @MethodSource("icechunkTableIdentifiers")
-  public void testIcechunkTablePath(
+  @MethodSource("icechunkRepositoryIdentifiers")
+  public void testIcechunkRepositoryPath(
       TableIdentifier ident, String encodedNamespace, String encodedName) {
-    String icechunkTablePath = paths.icechunkTable(ident);
+    String icechunkRepositoryPath = paths.icechunkRepository(ident);
     String expectedPath =
         String.format(
-            "polaris/v1/%s/namespaces/%s/icechunk-tables/%s",
+            "polaris/v1/%s/namespaces/%s/icechunk-repositories/%s",
             testPrefix, encodedNamespace, encodedName);
-    Assertions.assertThat(icechunkTablePath).isEqualTo(expectedPath);
+    Assertions.assertThat(icechunkRepositoryPath).isEqualTo(expectedPath);
   }
 
   @ParameterizedTest
-  @MethodSource("icechunkTableIdentifiers")
-  public void testIcechunkTableCredentialsPath(
+  @MethodSource("icechunkRepositoryIdentifiers")
+  public void testIcechunkRepositoryCredentialsPath(
       TableIdentifier ident, String encodedNamespace, String encodedName) {
-    String icechunkTableCredentialsPath = paths.icechunkTableCredentials(ident);
+    String icechunkRepositoryCredentialsPath = paths.icechunkRepositoryCredentials(ident);
     String expectedPath =
         String.format(
-            "polaris/v1/%s/namespaces/%s/icechunk-tables/%s/credentials",
+            "polaris/v1/%s/namespaces/%s/icechunk-repositories/%s/credentials",
             testPrefix, encodedNamespace, encodedName);
-    Assertions.assertThat(icechunkTableCredentialsPath).isEqualTo(expectedPath);
+    Assertions.assertThat(icechunkRepositoryCredentialsPath).isEqualTo(expectedPath);
   }
 }

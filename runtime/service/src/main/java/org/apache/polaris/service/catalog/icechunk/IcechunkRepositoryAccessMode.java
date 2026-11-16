@@ -20,15 +20,17 @@ package org.apache.polaris.service.catalog.icechunk;
 
 import org.apache.iceberg.exceptions.BadRequestException;
 
-/** The storage access requested for vended Icechunk table credentials (the access-mode value). */
-public enum IcechunkTableAccessMode {
+/**
+ * The storage access requested for vended Icechunk repository credentials (the access-mode value).
+ */
+public enum IcechunkRepositoryAccessMode {
   READ("read"),
   READ_WRITE("read-write"),
   ;
 
   private final String queryValue;
 
-  IcechunkTableAccessMode(String queryValue) {
+  IcechunkRepositoryAccessMode(String queryValue) {
     this.queryValue = queryValue;
   }
 
@@ -37,11 +39,11 @@ public enum IcechunkTableAccessMode {
   }
 
   /** Parses an access-mode value. An absent or blank value means {@link #READ}. */
-  public static IcechunkTableAccessMode fromQueryValue(String value) {
+  public static IcechunkRepositoryAccessMode fromQueryValue(String value) {
     if (value == null || value.isBlank()) {
       return READ;
     }
-    for (IcechunkTableAccessMode mode : values()) {
+    for (IcechunkRepositoryAccessMode mode : values()) {
       if (mode.queryValue.equals(value)) {
         return mode;
       }

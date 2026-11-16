@@ -58,7 +58,7 @@ import org.apache.polaris.core.entity.PolarisEntityConstants;
 import org.apache.polaris.core.entity.PolarisEntityCore;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.identity.provider.ServiceIdentityProvider;
 import org.apache.polaris.core.persistence.MetaStoreManagerFactory;
 import org.apache.polaris.core.persistence.PolarisMetaStoreManager;
@@ -74,7 +74,7 @@ import org.apache.polaris.core.storage.cache.StorageCredentialCache;
 import org.apache.polaris.service.admin.PolarisAdminService;
 import org.apache.polaris.service.catalog.PolarisPassthroughResolutionView;
 import org.apache.polaris.service.catalog.common.LocationOverlapValidator;
-import org.apache.polaris.service.catalog.icechunk.IcechunkTableCatalog;
+import org.apache.polaris.service.catalog.icechunk.IcechunkRepositoryCatalog;
 import org.apache.polaris.service.catalog.io.FileIOFactory;
 import org.apache.polaris.service.catalog.io.StorageAccessConfigProvider;
 import org.apache.polaris.service.context.catalog.RealmContextHolder;
@@ -312,8 +312,8 @@ public abstract class AbstractLocalIcebergCatalogOverlapTest {
         new PolarisPassthroughResolutionView(
                 resolutionManifestFactory, authenticatedRoot, CATALOG_NAME)
             .getResolvedPath(ResolvedPathKey.ofNamespace(ns));
-    IcechunkTableEntity candidate =
-        new IcechunkTableEntity.Builder(TableIdentifier.of(ns, "repo"))
+    IcechunkRepositoryEntity candidate =
+        new IcechunkRepositoryEntity.Builder(TableIdentifier.of(ns, "repo"))
             .setCatalogId(catalogEntity.getId())
             .setParentId(namespacePath.getRawLeafEntity().getId())
             .setBaseLocation(writePath + "/")
@@ -448,8 +448,8 @@ public abstract class AbstractLocalIcebergCatalogOverlapTest {
     assertThat(namespace.isSuccess()).isTrue();
     List<PolarisEntityCore> path =
         List.of(PolarisEntity.toCore(catalogEntity), PolarisEntity.toCore(namespace.getEntity()));
-    IcechunkTableEntity repo =
-        new IcechunkTableEntity.Builder(TableIdentifier.of(ns, "repo"))
+    IcechunkRepositoryEntity repo =
+        new IcechunkRepositoryEntity.Builder(TableIdentifier.of(ns, "repo"))
             .setId(metaStoreManager.generateNewEntityId(polarisContext).getId())
             .setCreateTimestamp(System.currentTimeMillis())
             .setCatalogId(catalogEntity.getId())
@@ -474,9 +474,9 @@ public abstract class AbstractLocalIcebergCatalogOverlapTest {
   }
 
   /**
-   * Creates an Icechunk table at a location that overlaps an Iceberg table in another namespace.
-   * Only the optimized sibling check compares entities across namespaces. Its JDBC and NoSQL
-   * implementations look up the location index by the catalog id of the new table.
+   * Creates an Icechunk repository at a location that overlaps an Iceberg table in another
+   * namespace. Only the optimized sibling check compares entities across namespaces. Its JDBC and
+   * NoSQL implementations look up the location index by the catalog id of the new table.
    */
   @ParameterizedTest
   @CsvSource({
@@ -485,7 +485,7 @@ public abstract class AbstractLocalIcebergCatalogOverlapTest {
     "shared, true",
     "shared/tbl-other, false"
   })
-  public void testIcechunkTableLocationOverlapAcrossNamespaces(
+  public void testIcechunkRepositoryLocationOverlapAcrossNamespaces(
       String relativeLocation, boolean overlaps) {
     Namespace icebergNamespace = Namespace.of("ns-iceberg-owner");
     Namespace icechunkNamespace = Namespace.of("ns-icechunk-candidate");
@@ -495,8 +495,8 @@ public abstract class AbstractLocalIcebergCatalogOverlapTest {
         .buildTable(TableIdentifier.of(icebergNamespace, "tbl"), SCHEMA)
         .withLocation(STORAGE_LOCATION + "/shared/tbl")
         .create();
-    IcechunkTableCatalog icechunkCatalog =
-        new IcechunkTableCatalog(
+    IcechunkRepositoryCatalog icechunkCatalog =
+        new IcechunkRepositoryCatalog(
             metaStoreManager,
             polarisContext,
             new PolarisPassthroughResolutionView(
@@ -510,7 +510,7 @@ public abstract class AbstractLocalIcebergCatalogOverlapTest {
 
     ThrowingCallable create =
         () ->
-            icechunkCatalog.createIcechunkTable(
+            icechunkCatalog.createIcechunkRepository(
                 TableIdentifier.of(icechunkNamespace, "repo"),
                 STORAGE_LOCATION + "/" + relativeLocation,
                 Map.of());

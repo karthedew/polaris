@@ -37,7 +37,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-class IcechunkTableEntityTest {
+class IcechunkRepositoryEntityTest {
   private static final String LOCATION = "s3://bucket/icechunk/weather";
 
   static Stream<Namespace> namespaces() {
@@ -48,8 +48,8 @@ class IcechunkTableEntityTest {
   @MethodSource("namespaces")
   void testEntityRoundTrip(Namespace namespace) throws Exception {
     TableIdentifier identifier = TableIdentifier.of(namespace, "forecast");
-    IcechunkTableEntity original =
-        new IcechunkTableEntity.Builder(identifier)
+    IcechunkRepositoryEntity original =
+        new IcechunkRepositoryEntity.Builder(identifier)
             .setId(3)
             .setCatalogId(1)
             .setParentId(2)
@@ -59,11 +59,11 @@ class IcechunkTableEntityTest {
     ObjectMapper mapper = new ObjectMapper();
     PolarisEntity persisted =
         mapper.readValue(mapper.writeValueAsString(original), PolarisEntity.class);
-    IcechunkTableEntity restored = IcechunkTableEntity.of(persisted);
+    IcechunkRepositoryEntity restored = IcechunkRepositoryEntity.of(persisted);
 
     assertThat(restored).isEqualTo(original);
     assertThat(restored.getType()).isEqualTo(PolarisEntityType.TABLE_LIKE);
-    assertThat(restored.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_TABLE);
+    assertThat(restored.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_REPOSITORY);
     assertThat(restored.getTableIdentifier()).isEqualTo(identifier);
     assertThat(restored.getBaseLocation()).isEqualTo(LOCATION);
     assertThat(restored.getPropertiesAsMap())
@@ -72,7 +72,7 @@ class IcechunkTableEntityTest {
     assertThat(PolarisEntityUtils.asLocationBasedEntity(persisted))
         .hasValueSatisfying(
             entity -> {
-              assertThat(entity).isInstanceOf(IcechunkTableEntity.class);
+              assertThat(entity).isInstanceOf(IcechunkRepositoryEntity.class);
               assertThat(entity.getBaseLocation()).isEqualTo(LOCATION);
             });
     assertThatThrownBy(() -> IcebergTableLikeEntity.of(persisted))
@@ -92,13 +92,13 @@ class IcechunkTableEntityTest {
             .setSubType(subtype)
             .setName("table")
             .build();
-    assertThatThrownBy(() -> IcechunkTableEntity.of(entity))
+    assertThatThrownBy(() -> IcechunkRepositoryEntity.of(entity))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Invalid entity sub type");
   }
 
   @ParameterizedTest
-  @CsvSource({"ICEBERG_TABLE,2", "ICEBERG_VIEW,3", "GENERIC_TABLE,4", "ICECHUNK_TABLE,5"})
+  @CsvSource({"ICEBERG_TABLE,2", "ICEBERG_VIEW,3", "GENERIC_TABLE,4", "ICECHUNK_REPOSITORY,5"})
   void testStableSubtypeCodes(PolarisEntitySubType subtype, int code) throws Exception {
     ObjectMapper mapper = new ObjectMapper();
     assertThat(subtype.getCode()).isEqualTo(code);
@@ -109,17 +109,57 @@ class IcechunkTableEntityTest {
   }
 
   @Test
+  void testStoredNumericEntityRemainsReadable() throws Exception {
+    // Persisted before the repository-facing rename: no Java type or enum name is stored.
+    String storedJson =
+        """
+        {
+          "catalogId": 11,
+          "id": 13,
+          "parentId": 12,
+          "typeCode": 7,
+          "subTypeCode": 5,
+          "name": "forecast",
+          "createTimestamp": 1600000000000,
+          "lastUpdateTimestamp": 1600000001000,
+          "entityVersion": 4,
+          "grantRecordsVersion": 3,
+          "properties": "{\\"location\\":\\"s3://bucket/icechunk/weather\\",\\"owner\\":\\"alice\\"}",
+          "internalProperties": "{\\"parent-namespace\\":\\"weather\\"}"
+        }
+        """;
+    PolarisEntity stored = new ObjectMapper().readValue(storedJson, PolarisEntity.class);
+    IcechunkRepositoryEntity repository = IcechunkRepositoryEntity.of(stored);
+
+    assertThat(repository.getTypeCode()).isEqualTo(7);
+    assertThat(repository.getSubTypeCode()).isEqualTo(5);
+    assertThat(repository.getSubType()).isEqualTo(PolarisEntitySubType.ICECHUNK_REPOSITORY);
+    assertThat(repository.getCatalogId()).isEqualTo(11);
+    assertThat(repository.getId()).isEqualTo(13);
+    assertThat(repository.getParentId()).isEqualTo(12);
+    assertThat(repository.getEntityVersion()).isEqualTo(4);
+    assertThat(repository.getGrantRecordsVersion()).isEqualTo(3);
+    assertThat(repository.getTableIdentifier())
+        .isEqualTo(TableIdentifier.of("weather", "forecast"));
+    assertThat(repository.getBaseLocation()).isEqualTo(LOCATION);
+    assertThat(repository.getPropertiesAsMap()).containsEntry("owner", "alice");
+    assertThat(PolarisEntityUtils.asLocationBasedEntity(stored))
+        .hasValueSatisfying(
+            entity -> assertThat(entity).isInstanceOf(IcechunkRepositoryEntity.class));
+  }
+
+  @Test
   void testCopyBuilderAndRename() {
-    IcechunkTableEntity original =
-        new IcechunkTableEntity.Builder(TableIdentifier.of("weather", "forecast"))
+    IcechunkRepositoryEntity original =
+        new IcechunkRepositoryEntity.Builder(TableIdentifier.of("weather", "forecast"))
             .setBaseLocation(LOCATION)
             .build();
     TableIdentifier renamed = TableIdentifier.of("renamed");
-    IcechunkTableEntity copy =
-        new IcechunkTableEntity.Builder(original).setTableIdentifier(renamed).build();
+    IcechunkRepositoryEntity copy =
+        new IcechunkRepositoryEntity.Builder(original).setRepositoryIdentifier(renamed).build();
     assertThat(copy.getTableIdentifier()).isEqualTo(renamed);
     assertThat(copy.getBaseLocation()).isEqualTo(LOCATION);
     assertThat(original.getTableIdentifier()).isEqualTo(TableIdentifier.of("weather", "forecast"));
-    assertThat(IcechunkTableEntity.of((PolarisBaseEntity) null)).isNull();
+    assertThat(IcechunkRepositoryEntity.of((PolarisBaseEntity) null)).isNull();
   }
 }

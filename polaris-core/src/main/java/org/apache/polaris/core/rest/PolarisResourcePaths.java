@@ -40,13 +40,13 @@ public class PolarisResourcePaths {
   public static final String V1_GENERIC_TABLE =
       "polaris/v1/{prefix}/namespaces/{namespace}/generic-tables/{generic-table}";
 
-  // Icechunk Table endpoints
-  public static final String V1_ICECHUNK_TABLES =
-      "polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables";
-  public static final String V1_ICECHUNK_TABLE =
-      "polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables/{icechunk-table}";
-  public static final String V1_ICECHUNK_TABLE_CREDENTIALS =
-      "polaris/v1/{prefix}/namespaces/{namespace}/icechunk-tables/{icechunk-table}/credentials";
+  // Icechunk Repository endpoints
+  public static final String V1_ICECHUNK_REPOSITORIES =
+      "polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories";
+  public static final String V1_ICECHUNK_REPOSITORY =
+      "polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories/{icechunk-repository}";
+  public static final String V1_ICECHUNK_REPOSITORY_CREDENTIALS =
+      "polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories/{icechunk-repository}/credentials";
 
   // Policy Store endpoints
   public static final String V1_POLICIES = "/polaris/v1/{prefix}/namespaces/{namespace}/policies";
@@ -113,35 +113,35 @@ public class PolarisResourcePaths {
         RESTUtil.encodePathSegment(ident.name()));
   }
 
-  public String icechunkTables(Namespace ns) {
+  public String icechunkRepositories(Namespace ns) {
     return SLASH.join(
         "polaris",
         "v1",
         prefix,
         "namespaces",
         RESTUtil.encodeNamespaceAsPathSegment(ns, namespaceSeparatorEncoded),
-        "icechunk-tables");
+        "icechunk-repositories");
   }
 
-  public String icechunkTable(TableIdentifier ident) {
+  public String icechunkRepository(TableIdentifier ident) {
     return SLASH.join(
         "polaris",
         "v1",
         prefix,
         "namespaces",
         RESTUtil.encodeNamespaceAsPathSegment(ident.namespace(), namespaceSeparatorEncoded),
-        "icechunk-tables",
+        "icechunk-repositories",
         RESTUtil.encodePathSegment(ident.name()));
   }
 
-  public String icechunkTableCredentials(TableIdentifier ident) {
+  public String icechunkRepositoryCredentials(TableIdentifier ident) {
     return SLASH.join(
         "polaris",
         "v1",
         prefix,
         "namespaces",
         RESTUtil.encodeNamespaceAsPathSegment(ident.namespace(), namespaceSeparatorEncoded),
-        "icechunk-tables",
+        "icechunk-repositories",
         RESTUtil.encodePathSegment(ident.name()),
         "credentials");
   }

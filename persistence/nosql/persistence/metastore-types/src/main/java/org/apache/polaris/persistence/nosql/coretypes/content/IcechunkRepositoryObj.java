@@ -26,10 +26,10 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 @PolarisImmutable
-@JsonSerialize(as = ImmutableIcechunkTableObj.class)
-@JsonDeserialize(as = ImmutableIcechunkTableObj.class)
-public interface IcechunkTableObj extends TableLikeObj {
-  ObjType TYPE = new IcechunkTableObjType();
+@JsonSerialize(as = ImmutableIcechunkRepositoryObj.class)
+@JsonDeserialize(as = ImmutableIcechunkRepositoryObj.class)
+public interface IcechunkRepositoryObj extends TableLikeObj {
+  ObjType TYPE = new IcechunkRepositoryObjType();
 
   @Override
   default ObjType type() {
@@ -37,18 +37,19 @@ public interface IcechunkTableObj extends TableLikeObj {
   }
 
   static Builder builder() {
-    return ImmutableIcechunkTableObj.builder();
+    return ImmutableIcechunkRepositoryObj.builder();
   }
 
-  final class IcechunkTableObjType extends AbstractObjType<IcechunkTableObj> {
-    public IcechunkTableObjType() {
-      super("ic-t", "Icechunk Table", IcechunkTableObj.class);
+  final class IcechunkRepositoryObjType extends AbstractObjType<IcechunkRepositoryObj> {
+    public IcechunkRepositoryObjType() {
+      // Stable persisted discriminator: the API rename does not rewrite existing objects.
+      super("ic-t", "Icechunk Repository", IcechunkRepositoryObj.class);
     }
   }
 
-  interface Builder extends TableLikeObj.Builder<IcechunkTableObj, Builder> {
+  interface Builder extends TableLikeObj.Builder<IcechunkRepositoryObj, Builder> {
 
     @CanIgnoreReturnValue
-    Builder from(IcechunkTableObj from);
+    Builder from(IcechunkRepositoryObj from);
   }
 }

@@ -16,26 +16,13 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.apache.polaris.service.it;
+package org.apache.polaris.service.catalog.icechunk;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
-import io.smallrye.common.annotation.Identifier;
-import jakarta.inject.Inject;
 import org.apache.polaris.service.Profiles;
-import org.apache.polaris.service.it.test.PolarisIcechunkTableIntegrationTest;
-import org.apache.polaris.service.task.TaskErrorHandler;
-import org.junit.jupiter.api.AfterEach;
 
 @QuarkusTest
-@TestProfile(Profiles.IcechunkTableFileIntegrationProfile.class)
-public class IcechunkTableFileIntegrationTest extends PolarisIcechunkTableIntegrationTest {
-  @Inject
-  @Identifier("task-error-handler")
-  TaskErrorHandler taskErrorHandler;
-
-  @AfterEach
-  void checkTaskExceptions() {
-    taskErrorHandler.assertNoTaskExceptions();
-  }
-}
+@TestProfile(Profiles.DefaultProfile.class)
+public class IcechunkRepositoryCatalogRelationalTest
+    extends AbstractIcechunkRepositoryCatalogTest {}

@@ -48,7 +48,7 @@ import org.apache.polaris.core.admin.model.StorageConfigInfo;
 import org.apache.polaris.core.entity.PolarisBaseEntity;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.persistence.PolarisMetaStoreManager;
 import org.apache.polaris.service.TestServices;
 import org.apache.polaris.service.catalog.common.LocationUtils;
@@ -562,8 +562,8 @@ public class IcebergOverlappingTableTest {
         .isInstanceOf(AlreadyExistsException.class);
   }
 
-  /** Stores an Icechunk table directly in the metastore. */
-  private void createIcechunkTable(TestServices services, String name, String location) {
+  /** Stores an Icechunk repository directly in the metastore. */
+  private void createIcechunkRepository(TestServices services, String name, String location) {
     PolarisMetaStoreManager metaStoreManager = services.metaStoreManager();
     PolarisCallContext callContext = services.newCallContext();
     PolarisBaseEntity catalogEntity =
@@ -584,8 +584,8 @@ public class IcebergOverlappingTableTest {
                 PolarisEntitySubType.NULL_SUBTYPE,
                 namespace)
             .getEntity();
-    IcechunkTableEntity table =
-        new IcechunkTableEntity.Builder(TableIdentifier.of(namespace, name))
+    IcechunkRepositoryEntity table =
+        new IcechunkRepositoryEntity.Builder(TableIdentifier.of(namespace, name))
             .setId(metaStoreManager.generateNewEntityId(callContext).getId())
             .setCatalogId(catalogEntity.getId())
             .setParentId(namespaceEntity.getId())
@@ -601,8 +601,8 @@ public class IcebergOverlappingTableTest {
   }
 
   @Test
-  @DisplayName("Stage create rejects the name of an existing Icechunk table before vending")
-  void testStagedCreateRejectsExistingIcechunkTable(@TempDir Path tempDir) {
+  @DisplayName("Stage create rejects the name of an existing Icechunk repository before vending")
+  void testStagedCreateRejectsExistingIcechunkRepository(@TempDir Path tempDir) {
     Map<String, Object> strictServices =
         Map.of(
             "ALLOW_UNSTRUCTURED_TABLE_LOCATION",
@@ -620,7 +620,7 @@ public class IcebergOverlappingTableTest {
       baseLocation = baseLocation.substring(0, baseLocation.length() - 1);
     }
     createCatalogAndNamespace(services, Map.of(), baseLocation);
-    createIcechunkTable(
+    createIcechunkRepository(
         services,
         "repo",
         String.format("%s/%s/%s/icechunk-repo/", baseLocation, catalog, namespace));
@@ -640,7 +640,7 @@ public class IcebergOverlappingTableTest {
                         services.realmContext(),
                         services.securityContext()))
         .isInstanceOf(AlreadyExistsException.class)
-        .hasMessage("Icechunk table with same name already exists: %s.repo", namespace);
+        .hasMessage("Icechunk repository with same name already exists: %s.repo", namespace);
   }
 
   @Test

@@ -41,9 +41,10 @@ import org.junit.jupiter.api.TestFactory;
 
 @QuarkusTest
 @TestProfile(Profiles.PolarisAuthzBaseProfile.class)
-public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
+public class IcechunkRepositoryCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
 
-  // An Icechunk table directly under ns1, inside the namespace location so that it can be vended
+  // An Icechunk repository directly under ns1, inside the namespace location so that it can be
+  // vended
   private static final TableIdentifier TABLE_NS1_1_ICECHUNK =
       TableIdentifier.of(NS1, "layer1_table_icechunk");
   private static final String TABLE_NS1_1_ICECHUNK_LOCATION =
@@ -53,13 +54,13 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   private static final String NEW_TABLE_LOCATION = "file:///tmp/authz/ns2/newtable";
 
   @BeforeEach
-  void createIcechunkTable() {
+  void createIcechunkRepository() {
     newWrapper(authenticatedRoot)
-        .createIcechunkTable(
+        .createIcechunkRepository(
             TABLE_NS1_1_ICECHUNK, TABLE_NS1_1_ICECHUNK_LOCATION, Map.of(), false, Optional.empty());
   }
 
-  private IcechunkTableCatalogHandler newWrapper() {
+  private IcechunkRepositoryCatalogHandler newWrapper() {
     return newWrapper(
         PolarisPrincipal.of(
             principalEntity.getName(),
@@ -70,7 +71,7 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
             Set.of()));
   }
 
-  private IcechunkTableCatalogHandler newWrapper(Set<String> activatedPrincipalRoles) {
+  private IcechunkRepositoryCatalogHandler newWrapper(Set<String> activatedPrincipalRoles) {
     return newWrapper(
         PolarisPrincipal.of(
             principalEntity.getName(),
@@ -80,8 +81,8 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
             activatedPrincipalRoles));
   }
 
-  private IcechunkTableCatalogHandler newWrapper(PolarisPrincipal authenticatedPrincipal) {
-    return ImmutableIcechunkTableCatalogHandler.builder()
+  private IcechunkRepositoryCatalogHandler newWrapper(PolarisPrincipal authenticatedPrincipal) {
+    return ImmutableIcechunkRepositoryCatalogHandler.builder()
         .catalogName(PolarisAuthzTestBase.CATALOG_NAME)
         .polarisPrincipal(authenticatedPrincipal)
         .callContext(callContext)
@@ -93,9 +94,9 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testListIcechunkTablesPrivileges() {
-    return authzTestsBuilder("listIcechunkTables")
-        .action(() -> newWrapper().listIcechunkTables(NS1, null, null))
+  Stream<DynamicNode> testListIcechunkRepositoriesPrivileges() {
+    return authzTestsBuilder("listIcechunkRepositories")
+        .action(() -> newWrapper().listIcechunkRepositories(NS1, null, null))
         .shouldPassWith(PolarisPrivilege.TABLE_LIST)
         .shouldPassWith(PolarisPrivilege.TABLE_CREATE)
         .shouldPassWith(PolarisPrivilege.TABLE_READ_PROPERTIES)
@@ -109,20 +110,20 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testCreateIcechunkTablePrivileges() {
+  Stream<DynamicNode> testCreateIcechunkRepositoryPrivileges() {
     assertSuccess(
         newRootAdminService()
             .grantPrivilegeOnCatalogToRole(
                 CATALOG_NAME, CATALOG_ROLE2, PolarisPrivilege.TABLE_DROP));
 
     // Use PRINCIPAL_ROLE1 for privilege-testing, PRINCIPAL_ROLE2 for cleanup.
-    return authzTestsBuilder("createIcechunkTable")
+    return authzTestsBuilder("createIcechunkRepository")
         .action(
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE1))
-                    .createIcechunkTable(
+                    .createIcechunkRepository(
                         NEW_TABLE, NEW_TABLE_LOCATION, Map.of(), false, Optional.empty()))
-        .cleanupAction(() -> newWrapper(Set.of(PRINCIPAL_ROLE2)).dropIcechunkTable(NEW_TABLE))
+        .cleanupAction(() -> newWrapper(Set.of(PRINCIPAL_ROLE2)).dropIcechunkRepository(NEW_TABLE))
         .shouldPassWith(PolarisPrivilege.TABLE_CREATE)
         .shouldPassWith(PolarisPrivilege.TABLE_FULL_METADATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
@@ -131,20 +132,20 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testCreateIcechunkTableWithWriteDelegationPrivileges() {
+  Stream<DynamicNode> testCreateIcechunkRepositoryWithWriteDelegationPrivileges() {
     assertSuccess(
         newRootAdminService()
             .grantPrivilegeOnCatalogToRole(
                 CATALOG_NAME, CATALOG_ROLE2, PolarisPrivilege.TABLE_DROP));
 
     // Use PRINCIPAL_ROLE1 for privilege-testing, PRINCIPAL_ROLE2 for cleanup.
-    return authzTestsBuilder("createIcechunkTableWithWriteDelegation")
+    return authzTestsBuilder("createIcechunkRepositoryWithWriteDelegation")
         .action(
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE1))
-                    .createIcechunkTable(
+                    .createIcechunkRepository(
                         NEW_TABLE, NEW_TABLE_LOCATION, Map.of(), true, Optional.empty()))
-        .cleanupAction(() -> newWrapper(Set.of(PRINCIPAL_ROLE2)).dropIcechunkTable(NEW_TABLE))
+        .cleanupAction(() -> newWrapper(Set.of(PRINCIPAL_ROLE2)).dropIcechunkRepository(NEW_TABLE))
         .shouldPassWith(PolarisPrivilege.TABLE_CREATE, PolarisPrivilege.TABLE_WRITE_DATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
         // Creating is not enough: the vended credentials can write
@@ -154,15 +155,15 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testLoadIcechunkTablePrivileges() {
-    return authzTestsBuilder("loadIcechunkTable")
+  Stream<DynamicNode> testLoadIcechunkRepositoryPrivileges() {
+    return authzTestsBuilder("loadIcechunkRepository")
         .action(
             () ->
                 newWrapper()
-                    .loadIcechunkTable(
+                    .loadIcechunkRepository(
                         TABLE_NS1_1_ICECHUNK,
                         false,
-                        IcechunkTableAccessMode.READ,
+                        IcechunkRepositoryAccessMode.READ,
                         Optional.empty()))
         .shouldPassWith(PolarisPrivilege.TABLE_READ_PROPERTIES)
         .shouldPassWith(PolarisPrivilege.TABLE_WRITE_PROPERTIES)
@@ -193,13 +194,16 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testLoadIcechunkTableWithReadDelegationPrivileges() {
-    return authzTestsBuilder("loadIcechunkTableWithReadDelegation")
+  Stream<DynamicNode> testLoadIcechunkRepositoryWithReadDelegationPrivileges() {
+    return authzTestsBuilder("loadIcechunkRepositoryWithReadDelegation")
         .action(
             () ->
                 newWrapper()
-                    .loadIcechunkTable(
-                        TABLE_NS1_1_ICECHUNK, true, IcechunkTableAccessMode.READ, Optional.empty()))
+                    .loadIcechunkRepository(
+                        TABLE_NS1_1_ICECHUNK,
+                        true,
+                        IcechunkRepositoryAccessMode.READ,
+                        Optional.empty()))
         .shouldPassWith(PolarisPrivilege.TABLE_READ_DATA)
         .shouldPassWith(PolarisPrivilege.TABLE_WRITE_DATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
@@ -208,15 +212,15 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testLoadIcechunkTableWithWriteDelegationPrivileges() {
-    return authzTestsBuilder("loadIcechunkTableWithWriteDelegation")
+  Stream<DynamicNode> testLoadIcechunkRepositoryWithWriteDelegationPrivileges() {
+    return authzTestsBuilder("loadIcechunkRepositoryWithWriteDelegation")
         .action(
             () ->
                 newWrapper()
-                    .loadIcechunkTable(
+                    .loadIcechunkRepository(
                         TABLE_NS1_1_ICECHUNK,
                         true,
-                        IcechunkTableAccessMode.READ_WRITE,
+                        IcechunkRepositoryAccessMode.READ_WRITE,
                         Optional.empty()))
         .shouldPassWith(PolarisPrivilege.TABLE_WRITE_DATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
@@ -227,13 +231,13 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testLoadIcechunkTableCredentialsPrivileges() {
-    return authzTestsBuilder("loadIcechunkTableCredentials")
+  Stream<DynamicNode> testLoadIcechunkRepositoryCredentialsPrivileges() {
+    return authzTestsBuilder("loadIcechunkRepositoryCredentials")
         .action(
             () ->
                 newWrapper()
-                    .loadIcechunkTableCredentials(
-                        TABLE_NS1_1_ICECHUNK, IcechunkTableAccessMode.READ, Optional.empty()))
+                    .loadIcechunkRepositoryCredentials(
+                        TABLE_NS1_1_ICECHUNK, IcechunkRepositoryAccessMode.READ, Optional.empty()))
         .shouldPassWith(PolarisPrivilege.TABLE_READ_DATA)
         .shouldPassWith(PolarisPrivilege.TABLE_WRITE_DATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
@@ -243,13 +247,15 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testLoadIcechunkTableReadWriteCredentialsPrivileges() {
-    return authzTestsBuilder("loadIcechunkTableReadWriteCredentials")
+  Stream<DynamicNode> testLoadIcechunkRepositoryReadWriteCredentialsPrivileges() {
+    return authzTestsBuilder("loadIcechunkRepositoryReadWriteCredentials")
         .action(
             () ->
                 newWrapper()
-                    .loadIcechunkTableCredentials(
-                        TABLE_NS1_1_ICECHUNK, IcechunkTableAccessMode.READ_WRITE, Optional.empty()))
+                    .loadIcechunkRepositoryCredentials(
+                        TABLE_NS1_1_ICECHUNK,
+                        IcechunkRepositoryAccessMode.READ_WRITE,
+                        Optional.empty()))
         .shouldPassWith(PolarisPrivilege.TABLE_WRITE_DATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
         .shouldFailWith(PolarisPrivilege.TABLE_READ_DATA)
@@ -258,19 +264,20 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   @TestFactory
-  Stream<DynamicNode> testDropIcechunkTablePrivileges() {
+  Stream<DynamicNode> testDropIcechunkRepositoryPrivileges() {
     assertSuccess(
         newRootAdminService()
             .grantPrivilegeOnCatalogToRole(
                 CATALOG_NAME, CATALOG_ROLE2, PolarisPrivilege.TABLE_CREATE));
 
     // Use PRINCIPAL_ROLE1 for privilege-testing, PRINCIPAL_ROLE2 for cleanup.
-    return authzTestsBuilder("dropIcechunkTable")
-        .action(() -> newWrapper(Set.of(PRINCIPAL_ROLE1)).dropIcechunkTable(TABLE_NS1_1_ICECHUNK))
+    return authzTestsBuilder("dropIcechunkRepository")
+        .action(
+            () -> newWrapper(Set.of(PRINCIPAL_ROLE1)).dropIcechunkRepository(TABLE_NS1_1_ICECHUNK))
         .cleanupAction(
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE2))
-                    .createIcechunkTable(
+                    .createIcechunkRepository(
                         TABLE_NS1_1_ICECHUNK,
                         TABLE_NS1_1_ICECHUNK_LOCATION,
                         Map.of(),
@@ -310,18 +317,20 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   /**
-   * Tests that the read-write credentials honor table-level privilege grants on the Icechunk table,
-   * which requires the authorization to resolve the Icechunk table entity.
+   * Tests that read-write credentials honor table-level privilege grants on the Icechunk
+   * repository, which requires the authorization to resolve the Icechunk repository entity.
    */
   @TestFactory
-  Stream<DynamicNode> testLoadIcechunkTableReadWriteCredentialsWithTableLevelPrivileges() {
+  Stream<DynamicNode> testLoadIcechunkRepositoryReadWriteCredentialsWithTableLevelPrivileges() {
     return tableLevelAuthzTestsBuilder(
-            "loadIcechunkTableReadWriteCredentialsWithTableLevelGrant", TABLE_NS1_1_ICECHUNK)
+            "loadIcechunkRepositoryReadWriteCredentialsWithTableLevelGrant", TABLE_NS1_1_ICECHUNK)
         .action(
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE1))
-                    .loadIcechunkTableCredentials(
-                        TABLE_NS1_1_ICECHUNK, IcechunkTableAccessMode.READ_WRITE, Optional.empty()))
+                    .loadIcechunkRepositoryCredentials(
+                        TABLE_NS1_1_ICECHUNK,
+                        IcechunkRepositoryAccessMode.READ_WRITE,
+                        Optional.empty()))
         .shouldPassWith(PolarisPrivilege.TABLE_WRITE_DATA)
         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
         .shouldFailWith(PolarisPrivilege.TABLE_READ_DATA)
@@ -329,23 +338,25 @@ public class IcechunkTableCatalogHandlerAuthzTest extends PolarisAuthzTestBase {
   }
 
   /**
-   * Tests that dropIcechunkTable works with table-level privilege grants. This verifies that the
-   * authorization resolves the table entity (not just the namespace), which is required for
-   * table-level grants to take effect.
+   * Tests that dropIcechunkRepository works with table-level privilege grants. This verifies that
+   * the authorization resolves the repository entity (not just the namespace), which is required
+   * for table-level grants to take effect.
    */
   @TestFactory
-  Stream<DynamicNode> testDropIcechunkTableWithTableLevelPrivileges() {
+  Stream<DynamicNode> testDropIcechunkRepositoryWithTableLevelPrivileges() {
     assertSuccess(
         newRootAdminService()
             .grantPrivilegeOnCatalogToRole(
                 CATALOG_NAME, CATALOG_ROLE2, PolarisPrivilege.TABLE_CREATE));
 
-    return tableLevelAuthzTestsBuilder("dropIcechunkTableWithTableLevelGrant", TABLE_NS1_1_ICECHUNK)
-        .action(() -> newWrapper(Set.of(PRINCIPAL_ROLE1)).dropIcechunkTable(TABLE_NS1_1_ICECHUNK))
+    return tableLevelAuthzTestsBuilder(
+            "dropIcechunkRepositoryWithTableLevelGrant", TABLE_NS1_1_ICECHUNK)
+        .action(
+            () -> newWrapper(Set.of(PRINCIPAL_ROLE1)).dropIcechunkRepository(TABLE_NS1_1_ICECHUNK))
         .cleanupAction(
             () ->
                 newWrapper(Set.of(PRINCIPAL_ROLE2))
-                    .createIcechunkTable(
+                    .createIcechunkRepository(
                         TABLE_NS1_1_ICECHUNK,
                         TABLE_NS1_1_ICECHUNK_LOCATION,
                         Map.of(),

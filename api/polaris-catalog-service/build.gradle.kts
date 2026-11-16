@@ -34,13 +34,13 @@ val genericTableModels =
     "StorageAccessConfig",
   )
 
-val icechunkTableModels =
+val icechunkRepositoryModels =
   listOf(
-    "CreateIcechunkTableRequest",
-    "IcechunkTable",
-    "LoadIcechunkTableResponse",
-    "LoadIcechunkTableCredentialsResponse",
-    "ListIcechunkTablesResponse",
+    "CreateIcechunkRepositoryRequest",
+    "IcechunkRepository",
+    "LoadIcechunkRepositoryResponse",
+    "LoadIcechunkRepositoryCredentialsResponse",
+    "ListIcechunkRepositoriesResponse",
   )
 
 val policyManagementModels =
@@ -58,7 +58,8 @@ val policyManagementModels =
     "ListPoliciesResponse",
   )
 
-val models = (genericTableModels + icechunkTableModels + policyManagementModels).joinToString(",")
+val models =
+  (genericTableModels + icechunkRepositoryModels + policyManagementModels).joinToString(",")
 
 dependencies {
   implementation(project(":polaris-core"))
@@ -110,7 +111,7 @@ openApiGenerate {
   ignoreFileOverride = rootDir.file(".openapi-generator-ignore")
   removeOperationIdPrefix.set(true)
   templateDir = templatesDir
-  globalProperties.put("apis", "GenericTableApi,IcechunkTableApi,PolicyApi")
+  globalProperties.put("apis", "GenericTableApi,IcechunkRepositoryApi,PolicyApi")
   globalProperties.put("models", models)
   globalProperties.put("apiDocs", "false")
   globalProperties.put("modelTests", "false")

@@ -48,10 +48,10 @@ import org.apache.polaris.core.config.FeatureConfiguration;
 import org.apache.polaris.core.context.RealmContext;
 import org.apache.polaris.core.storage.StorageAccessProperty;
 import org.apache.polaris.service.TestServices;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
-import org.apache.polaris.service.types.ListIcechunkTablesResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableCredentialsResponse;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
+import org.apache.polaris.service.types.ListIcechunkRepositoriesResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryCredentialsResponse;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 import org.apache.polaris.service.types.StorageAccessConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,7 +72,7 @@ import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
 import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
 import software.amazon.awssdk.services.sts.model.Credentials;
 
-public class IcechunkTableCredentialVendingTest {
+public class IcechunkRepositoryCredentialVendingTest {
 
   private static final String CATALOG = "test-catalog";
   private static final String NAMESPACE = "ns";
@@ -87,9 +87,9 @@ public class IcechunkTableCredentialVendingTest {
   private static final String INTERNAL_ENDPOINT = "http://s3-internal.example.com:9000";
   private static final String REGION = "us-west-2";
   private static final String CREDENTIALS_PATH =
-      "polaris/v1/test-catalog/namespaces/ns/icechunk-tables/repo/credentials";
+      "polaris/v1/test-catalog/namespaces/ns/icechunk-repositories/repo/credentials";
   private static final String NO_CREDENTIALS_MESSAGE =
-      "Credential vending was requested for table ns.repo, but no credentials are available";
+      "Credential vending was requested for repository ns.repo, but no credentials are available";
   public static final String TEST_ACCESS_KEY = "test_access_key";
   public static final String SECRET_ACCESS_KEY = "secret_access_key";
   public static final String SESSION_TOKEN = "session_token";
@@ -132,7 +132,7 @@ public class IcechunkTableCredentialVendingTest {
         TestServices.builder()
             .config(
                 Map.of(
-                    "ENABLE_ICECHUNK_TABLES",
+                    "ENABLE_ICECHUNK_REPOSITORIES",
                     true,
                     "SUPPORTED_CATALOG_STORAGE_TYPES",
                     List.of("FILE", "S3")))
@@ -215,18 +215,18 @@ public class IcechunkTableCredentialVendingTest {
     }
   }
 
-  private LoadIcechunkTableResponse create(String accessDelegation) {
+  private LoadIcechunkRepositoryResponse create(String accessDelegation) {
     return create(accessDelegation, CATALOG_LOCATION + "/ns/repo");
   }
 
-  private LoadIcechunkTableResponse create(String accessDelegation, String location) {
+  private LoadIcechunkRepositoryResponse create(String accessDelegation, String location) {
     try (Response response =
         services
-            .icechunkTableApi()
-            .createIcechunkTable(
+            .icechunkRepositoryApi()
+            .createIcechunkRepository(
                 CATALOG,
                 NAMESPACE,
-                CreateIcechunkTableRequest.builder()
+                CreateIcechunkRepositoryRequest.builder()
                     .setName(TABLE_NAME)
                     .setLocation(location)
                     .build(),
@@ -234,15 +234,15 @@ public class IcechunkTableCredentialVendingTest {
                 services.realmContext(),
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      return (LoadIcechunkTableResponse) response.getEntity();
+      return (LoadIcechunkRepositoryResponse) response.getEntity();
     }
   }
 
-  private LoadIcechunkTableResponse load(String accessDelegation, String accessMode) {
+  private LoadIcechunkRepositoryResponse load(String accessDelegation, String accessMode) {
     try (Response response =
         services
-            .icechunkTableApi()
-            .loadIcechunkTable(
+            .icechunkRepositoryApi()
+            .loadIcechunkRepository(
                 CATALOG,
                 NAMESPACE,
                 TABLE_NAME,
@@ -251,15 +251,15 @@ public class IcechunkTableCredentialVendingTest {
                 services.realmContext(),
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      return (LoadIcechunkTableResponse) response.getEntity();
+      return (LoadIcechunkRepositoryResponse) response.getEntity();
     }
   }
 
-  private LoadIcechunkTableCredentialsResponse loadCredentials(String accessMode) {
+  private LoadIcechunkRepositoryCredentialsResponse loadCredentials(String accessMode) {
     try (Response response =
         services
-            .icechunkTableApi()
-            .loadIcechunkTableCredentials(
+            .icechunkRepositoryApi()
+            .loadIcechunkRepositoryCredentials(
                 CATALOG,
                 NAMESPACE,
                 TABLE_NAME,
@@ -267,7 +267,7 @@ public class IcechunkTableCredentialVendingTest {
                 services.realmContext(),
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      return (LoadIcechunkTableCredentialsResponse) response.getEntity();
+      return (LoadIcechunkRepositoryCredentialsResponse) response.getEntity();
     }
   }
 
@@ -277,7 +277,7 @@ public class IcechunkTableCredentialVendingTest {
    * reaches the client.
    */
   private static void assertVendedConfig(
-      List<StorageAccessConfig> configs, IcechunkTableAccessMode grantedAccessMode) {
+      List<StorageAccessConfig> configs, IcechunkRepositoryAccessMode grantedAccessMode) {
     assertThat(configs).hasSize(1);
     StorageAccessConfig config = configs.getFirst();
     assertThat(config.getPrefix()).isEqualTo(REPO_ROOT);
@@ -338,10 +338,10 @@ public class IcechunkTableCredentialVendingTest {
 
   @Test
   public void testCreateWithDelegationVendsReadWriteCredentials() {
-    LoadIcechunkTableResponse response = create("vended-credentials");
+    LoadIcechunkRepositoryResponse response = create("vended-credentials");
 
-    assertThat(response.getTable().getLocation()).isEqualTo(REPO_ROOT);
-    assertVendedConfig(response.getStorageAccessConfigs(), IcechunkTableAccessMode.READ_WRITE);
+    assertThat(response.getRepository().getLocation()).isEqualTo(REPO_ROOT);
+    assertVendedConfig(response.getStorageAccessConfigs(), IcechunkRepositoryAccessMode.READ_WRITE);
     assertThat(assumeRoleRequests).hasSize(1);
     assertPolicyScopedToRepository(assumeRoleRequests.getFirst(), READ_WRITE_OBJECT_ACTIONS);
   }
@@ -350,24 +350,24 @@ public class IcechunkTableCredentialVendingTest {
   public void testLoadWithoutDelegationVendsNothing() {
     create(null);
 
-    LoadIcechunkTableResponse response =
-        load(null, IcechunkTableAccessMode.READ_WRITE.queryValue());
+    LoadIcechunkRepositoryResponse response =
+        load(null, IcechunkRepositoryAccessMode.READ_WRITE.queryValue());
 
-    assertThat(response.getTable().getLocation()).isEqualTo(REPO_ROOT);
+    assertThat(response.getRepository().getLocation()).isEqualTo(REPO_ROOT);
     assertThat(response.getStorageAccessConfigs()).isEmpty();
     assertThat(assumeRoleRequests).isEmpty();
   }
 
   static Stream<Arguments> testVendedCredentialsFollowAccessMode() {
     return Stream.of(
-        Arguments.of(false, null, IcechunkTableAccessMode.READ),
-        Arguments.of(false, "", IcechunkTableAccessMode.READ),
-        Arguments.of(false, "read", IcechunkTableAccessMode.READ),
-        Arguments.of(false, "read-write", IcechunkTableAccessMode.READ_WRITE),
-        Arguments.of(true, null, IcechunkTableAccessMode.READ),
-        Arguments.of(true, "", IcechunkTableAccessMode.READ),
-        Arguments.of(true, "read", IcechunkTableAccessMode.READ),
-        Arguments.of(true, "read-write", IcechunkTableAccessMode.READ_WRITE));
+        Arguments.of(false, null, IcechunkRepositoryAccessMode.READ),
+        Arguments.of(false, "", IcechunkRepositoryAccessMode.READ),
+        Arguments.of(false, "read", IcechunkRepositoryAccessMode.READ),
+        Arguments.of(false, "read-write", IcechunkRepositoryAccessMode.READ_WRITE),
+        Arguments.of(true, null, IcechunkRepositoryAccessMode.READ),
+        Arguments.of(true, "", IcechunkRepositoryAccessMode.READ),
+        Arguments.of(true, "read", IcechunkRepositoryAccessMode.READ),
+        Arguments.of(true, "read-write", IcechunkRepositoryAccessMode.READ_WRITE));
   }
 
   @ParameterizedTest
@@ -375,7 +375,7 @@ public class IcechunkTableCredentialVendingTest {
   public void testVendedCredentialsFollowAccessMode(
       boolean credentialsEndpoint,
       String requestedAccessMode,
-      IcechunkTableAccessMode grantedAccessMode) {
+      IcechunkRepositoryAccessMode grantedAccessMode) {
     create(null);
 
     List<StorageAccessConfig> configs =
@@ -387,7 +387,7 @@ public class IcechunkTableCredentialVendingTest {
     assertThat(assumeRoleRequests).hasSize(1);
     assertPolicyScopedToRepository(
         assumeRoleRequests.getFirst(),
-        grantedAccessMode == IcechunkTableAccessMode.READ
+        grantedAccessMode == IcechunkRepositoryAccessMode.READ
             ? READ_OBJECT_ACTIONS
             : READ_WRITE_OBJECT_ACTIONS);
   }
@@ -404,14 +404,14 @@ public class IcechunkTableCredentialVendingTest {
     assertThatThrownBy(() -> loadCredentials("read"))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining(
-            "Icechunk table 'ns.repo' has a location that the catalog no longer allows");
+            "Icechunk repository 'ns.repo' has a location that the catalog no longer allows");
     assertThatThrownBy(() -> load("vended-credentials", "read"))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining(
-            "Icechunk table 'ns.repo' has a location that the catalog no longer allows");
+            "Icechunk repository 'ns.repo' has a location that the catalog no longer allows");
     assertThat(assumeRoleRequests).isEmpty();
     // Loading without credentials still works.
-    assertThat(load(null, null).getTable().getLocation()).isEqualTo(REPO_ROOT);
+    assertThat(load(null, null).getRepository().getLocation()).isEqualTo(REPO_ROOT);
   }
 
   @Test
@@ -437,13 +437,13 @@ public class IcechunkTableCredentialVendingTest {
     assertThatThrownBy(() -> loadCredentials("read"))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining(
-            "Icechunk table 'ns.repo' has a location that the catalog no longer allows");
+            "Icechunk repository 'ns.repo' has a location that the catalog no longer allows");
     assertThatThrownBy(() -> load("vended-credentials", "read"))
         .isInstanceOf(ForbiddenException.class)
         .hasMessageContaining(
-            "Icechunk table 'ns.repo' has a location that the catalog no longer allows");
+            "Icechunk repository 'ns.repo' has a location that the catalog no longer allows");
     assertThat(assumeRoleRequests).isEmpty();
-    assertThat(load(null, null).getTable().getLocation())
+    assertThat(load(null, null).getRepository().getLocation())
         .isEqualTo(CATALOG_LOCATION + "/elsewhere/repo/");
   }
 
@@ -460,22 +460,22 @@ public class IcechunkTableCredentialVendingTest {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(NO_CREDENTIALS_MESSAGE);
     assertThat(assumeRoleRequests).isEmpty();
-    assertThat(load(null, null).getTable().getLocation()).isEqualTo(REPO_ROOT);
+    assertThat(load(null, null).getRepository().getLocation()).isEqualTo(REPO_ROOT);
   }
 
   @Test
-  public void testCreateWithDelegationKeepsTableWhenVendingFails() {
+  public void testCreateWithDelegationKeepsRepositoryWhenVendingFails() {
     updateCatalog(storageConfigWithoutSts(), Map.of("default-base-location", CATALOG_LOCATION));
 
     assertThatThrownBy(() -> create("vended-credentials"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(NO_CREDENTIALS_MESSAGE);
     assertThat(assumeRoleRequests).isEmpty();
-    // The table is registered before the credentials are requested, and stays registered.
-    assertThat(load(null, null).getTable().getLocation()).isEqualTo(REPO_ROOT);
+    // The repository is registered before the credentials are requested, and stays registered.
+    assertThat(load(null, null).getRepository().getLocation()).isEqualTo(REPO_ROOT);
     assertThatThrownBy(() -> create(null))
         .isInstanceOf(AlreadyExistsException.class)
-        .hasMessage("Icechunk table already exists: ns.repo");
+        .hasMessage("Icechunk repository already exists: ns.repo");
   }
 
   @Test
@@ -497,11 +497,11 @@ public class IcechunkTableCredentialVendingTest {
     String namespace = NAMESPACE + "\u001Fera5";
     try (Response response =
         services
-            .icechunkTableApi()
-            .createIcechunkTable(
+            .icechunkRepositoryApi()
+            .createIcechunkRepository(
                 CATALOG,
                 namespace,
-                CreateIcechunkTableRequest.builder()
+                CreateIcechunkRepositoryRequest.builder()
                     .setName(TABLE_NAME)
                     .setLocation(CATALOG_LOCATION + "/ns/era5/repo")
                     .build(),
@@ -513,8 +513,8 @@ public class IcechunkTableCredentialVendingTest {
 
     try (Response response =
         services
-            .icechunkTableApi()
-            .loadIcechunkTableCredentials(
+            .icechunkRepositoryApi()
+            .loadIcechunkRepositoryCredentials(
                 CATALOG,
                 namespace,
                 TABLE_NAME,
@@ -523,19 +523,20 @@ public class IcechunkTableCredentialVendingTest {
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
       List<StorageAccessConfig> configs =
-          ((LoadIcechunkTableCredentialsResponse) response.getEntity()).getStorageAccessConfigs();
+          ((LoadIcechunkRepositoryCredentialsResponse) response.getEntity())
+              .getStorageAccessConfigs();
       assertThat(configs).hasSize(1);
       assertThat(configs.getFirst().getPrefix()).isEqualTo(CATALOG_LOCATION + "/ns/era5/repo/");
       assertThat(configs.getFirst().getConfig())
           .containsEntry(
               StorageAccessProperty.AWS_REFRESH_CREDENTIALS_ENDPOINT.getPropertyName(),
-              "polaris/v1/test-catalog/namespaces/ns%1Fera5/icechunk-tables/repo/credentials"
+              "polaris/v1/test-catalog/namespaces/ns%1Fera5/icechunk-repositories/repo/credentials"
                   + "?access-mode=read");
     }
     try (Response response =
         services
-            .icechunkTableApi()
-            .listIcechunkTables(
+            .icechunkRepositoryApi()
+            .listIcechunkRepositories(
                 CATALOG,
                 namespace,
                 null,
@@ -543,7 +544,7 @@ public class IcechunkTableCredentialVendingTest {
                 services.realmContext(),
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
-      assertThat(((ListIcechunkTablesResponse) response.getEntity()).getIdentifiers())
+      assertThat(((ListIcechunkRepositoriesResponse) response.getEntity()).getIdentifiers())
           .containsExactly(TableIdentifier.of(NAMESPACE, "era5", TABLE_NAME));
     }
   }

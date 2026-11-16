@@ -35,16 +35,16 @@ import org.apache.polaris.core.admin.model.CreateCatalogRequest;
 import org.apache.polaris.core.admin.model.PolarisCatalog;
 import org.apache.polaris.core.admin.model.StorageConfigInfo;
 import org.apache.polaris.service.TestServices;
-import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkTableApi;
+import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkRepositoryApi;
 import org.apache.polaris.service.events.EventAttributes;
 import org.apache.polaris.service.events.PolarisEvent;
 import org.apache.polaris.service.events.PolarisEventType;
 import org.apache.polaris.service.events.listeners.InMemoryEventCollector;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
-import org.apache.polaris.service.types.LoadIcechunkTableResponse;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
+import org.apache.polaris.service.types.LoadIcechunkRepositoryResponse;
 import org.junit.jupiter.api.Test;
 
-public class CatalogIcechunkTableEventServiceDelegatorTest {
+public class CatalogIcechunkRepositoryEventServiceDelegatorTest {
 
   private static final String CATALOG = "test-catalog";
   private static final String NAMESPACE = "ns";
@@ -55,7 +55,7 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
       TestServices.builder()
           .config(
               Map.of(
-                  "ENABLE_ICECHUNK_TABLES",
+                  "ENABLE_ICECHUNK_REPOSITORIES",
                   true,
                   "SUPPORTED_CATALOG_STORAGE_TYPES",
                   List.of("FILE", "S3")))
@@ -64,7 +64,7 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
   private final InMemoryEventCollector events =
       (InMemoryEventCollector) services.polarisEventDispatcher();
 
-  private PolarisCatalogIcechunkTableApi createCatalogAndNamespace() {
+  private PolarisCatalogIcechunkRepositoryApi createCatalogAndNamespace() {
     Catalog catalog =
         PolarisCatalog.builder()
             .setType(Catalog.TypeEnum.INTERNAL)
@@ -96,11 +96,11 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
                 services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
     }
-    return services.icechunkTableApi();
+    return services.icechunkRepositoryApi();
   }
 
-  /** Single-table events carry the catalog name and the table identifier, and nothing else. */
-  private void assertTableEvent(PolarisEventType type) {
+  /** Single-repository events carry the catalog name and shared table-like identifier only. */
+  private void assertRepositoryEvent(PolarisEventType type) {
     PolarisEvent event = events.getLatest(type);
     assertThat(event.attributes().keySet())
         .containsExactlyInAnyOrder(EventAttributes.CATALOG_NAME, EventAttributes.TABLE_IDENTIFIER);
@@ -110,28 +110,28 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
 
   @Test
   public void testEventsCarryOnlyCatalogNameAndIdentifier() {
-    PolarisCatalogIcechunkTableApi api = createCatalogAndNamespace();
+    PolarisCatalogIcechunkRepositoryApi api = createCatalogAndNamespace();
 
     // The response of a create with delegation carries credentials; the events must not.
     try (Response response =
-        api.createIcechunkTable(
+        api.createIcechunkRepository(
             CATALOG,
             NAMESPACE,
-            CreateIcechunkTableRequest.builder()
+            CreateIcechunkRepositoryRequest.builder()
                 .setName(TABLE.name())
                 .setLocation(CATALOG_LOCATION + "/ns/repo")
                 .build(),
             "vended-credentials",
             services.realmContext(),
             services.securityContext())) {
-      assertThat(((LoadIcechunkTableResponse) response.getEntity()).getStorageAccessConfigs())
+      assertThat(((LoadIcechunkRepositoryResponse) response.getEntity()).getStorageAccessConfigs())
           .isNotEmpty();
     }
-    assertTableEvent(PolarisEventType.BEFORE_CREATE_ICECHUNK_TABLE);
-    assertTableEvent(PolarisEventType.AFTER_CREATE_ICECHUNK_TABLE);
+    assertRepositoryEvent(PolarisEventType.BEFORE_CREATE_ICECHUNK_REPOSITORY);
+    assertRepositoryEvent(PolarisEventType.AFTER_CREATE_ICECHUNK_REPOSITORY);
 
     try (Response response =
-        api.loadIcechunkTable(
+        api.loadIcechunkRepository(
             CATALOG,
             NAMESPACE,
             TABLE.name(),
@@ -141,11 +141,11 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
             services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
     }
-    assertTableEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_TABLE);
-    assertTableEvent(PolarisEventType.AFTER_LOAD_ICECHUNK_TABLE);
+    assertRepositoryEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_REPOSITORY);
+    assertRepositoryEvent(PolarisEventType.AFTER_LOAD_ICECHUNK_REPOSITORY);
 
     try (Response response =
-        api.loadIcechunkTableCredentials(
+        api.loadIcechunkRepositoryCredentials(
             CATALOG,
             NAMESPACE,
             TABLE.name(),
@@ -154,18 +154,18 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
             services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
     }
-    assertTableEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_TABLE_CREDENTIALS);
-    assertTableEvent(PolarisEventType.AFTER_LOAD_ICECHUNK_TABLE_CREDENTIALS);
+    assertRepositoryEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_REPOSITORY_CREDENTIALS);
+    assertRepositoryEvent(PolarisEventType.AFTER_LOAD_ICECHUNK_REPOSITORY_CREDENTIALS);
 
     try (Response response =
-        api.listIcechunkTables(
+        api.listIcechunkRepositories(
             CATALOG, NAMESPACE, null, null, services.realmContext(), services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.OK.getStatusCode());
     }
     for (PolarisEventType type :
         List.of(
-            PolarisEventType.BEFORE_LIST_ICECHUNK_TABLES,
-            PolarisEventType.AFTER_LIST_ICECHUNK_TABLES)) {
+            PolarisEventType.BEFORE_LIST_ICECHUNK_REPOSITORIES,
+            PolarisEventType.AFTER_LIST_ICECHUNK_REPOSITORIES)) {
       PolarisEvent event = events.getLatest(type);
       assertThat(event.attributes().keySet())
           .containsExactlyInAnyOrder(EventAttributes.CATALOG_NAME, EventAttributes.NAMESPACE);
@@ -175,7 +175,7 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
     }
 
     try (Response response =
-        api.dropIcechunkTable(
+        api.dropIcechunkRepository(
             CATALOG,
             NAMESPACE,
             TABLE.name(),
@@ -183,17 +183,17 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
             services.securityContext())) {
       assertThat(response.getStatus()).isEqualTo(Response.Status.NO_CONTENT.getStatusCode());
     }
-    assertTableEvent(PolarisEventType.BEFORE_DROP_ICECHUNK_TABLE);
-    assertTableEvent(PolarisEventType.AFTER_DROP_ICECHUNK_TABLE);
+    assertRepositoryEvent(PolarisEventType.BEFORE_DROP_ICECHUNK_REPOSITORY);
+    assertRepositoryEvent(PolarisEventType.AFTER_DROP_ICECHUNK_REPOSITORY);
   }
 
   @Test
   public void testFailedCallEmitsOnlyBeforeEvent() {
-    PolarisCatalogIcechunkTableApi api = createCatalogAndNamespace();
+    PolarisCatalogIcechunkRepositoryApi api = createCatalogAndNamespace();
 
     assertThatThrownBy(
             () ->
-                api.loadIcechunkTable(
+                api.loadIcechunkRepository(
                     CATALOG,
                     NAMESPACE,
                     TABLE.name(),
@@ -203,8 +203,8 @@ public class CatalogIcechunkTableEventServiceDelegatorTest {
                     services.securityContext()))
         .isInstanceOf(NoSuchTableException.class);
 
-    assertTableEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_TABLE);
-    assertThatThrownBy(() -> events.getLatest(PolarisEventType.AFTER_LOAD_ICECHUNK_TABLE))
+    assertRepositoryEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_REPOSITORY);
+    assertThatThrownBy(() -> events.getLatest(PolarisEventType.AFTER_LOAD_ICECHUNK_REPOSITORY))
         .isInstanceOf(IllegalStateException.class);
   }
 }

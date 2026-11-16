@@ -35,7 +35,7 @@ import org.apache.polaris.core.entity.PolarisEntityConstants;
 import org.apache.polaris.core.entity.PolarisEntityCore;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.persistence.transactional.TransactionalMetaStoreManagerImpl;
 import org.apache.polaris.core.persistence.transactional.TreeMapMetaStore;
 import org.apache.polaris.core.persistence.transactional.TreeMapTransactionalPersistenceImpl;
@@ -62,15 +62,18 @@ public class PolarisTreeMapMetaStoreManagerTest extends BasePolarisMetaStoreMana
     PolarisMetaStoreManager metaStoreManager = polarisTestMetaStoreManager.polarisMetaStoreManager;
     PolarisCallContext callCtx = polarisTestMetaStoreManager.polarisCallContext;
     PolarisBaseEntity catalog = polarisTestMetaStoreManager.createTestCatalog("catalog");
-    // Neither the namespaces nor the first Icechunk table carry a location property.
+    // Neither the namespaces nor the first Icechunk repository carry a location property.
     PolarisBaseEntity namespace =
         polarisTestMetaStoreManager.createEntity(
             List.of(catalog), PolarisEntityType.NAMESPACE, "ns");
     List<PolarisEntityCore> path = List.of(catalog, namespace);
     polarisTestMetaStoreManager.createEntity(
-        path, PolarisEntityType.TABLE_LIKE, PolarisEntitySubType.ICECHUNK_TABLE, "no-location");
-    IcechunkTableEntity candidate =
-        new IcechunkTableEntity.Builder(TableIdentifier.of("ns", "candidate"))
+        path,
+        PolarisEntityType.TABLE_LIKE,
+        PolarisEntitySubType.ICECHUNK_REPOSITORY,
+        "no-location");
+    IcechunkRepositoryEntity candidate =
+        new IcechunkRepositoryEntity.Builder(TableIdentifier.of("ns", "candidate"))
             .setCatalogId(catalog.getId())
             .setParentId(namespace.getId())
             .setBaseLocation("s3://bucket/repo/child/")
@@ -83,7 +86,7 @@ public class PolarisTreeMapMetaStoreManagerTest extends BasePolarisMetaStoreMana
     polarisTestMetaStoreManager.createEntity(
         path,
         PolarisEntityType.TABLE_LIKE,
-        PolarisEntitySubType.ICECHUNK_TABLE,
+        PolarisEntitySubType.ICECHUNK_REPOSITORY,
         "repo",
         Map.of(PolarisEntityConstants.ENTITY_BASE_LOCATION, "s3://bucket/repo/"));
     assertThat(metaStoreManager.hasOverlappingSiblings(callCtx, candidate, parentPathIds, null))

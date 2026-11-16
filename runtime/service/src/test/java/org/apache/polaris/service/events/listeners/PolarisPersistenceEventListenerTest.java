@@ -361,19 +361,19 @@ class PolarisPersistenceEventListenerTest {
         .isEqualTo(TableIdentifier.of(NAMESPACE, "generic_tbl").toString());
   }
 
-  static Stream<PolarisEventType> icechunkTableEventTypes() {
-    return PolarisEventType.typesOfCategory(PolarisEventType.Category.ICECHUNK_TABLE).stream();
+  static Stream<PolarisEventType> icechunkRepositoryEventTypes() {
+    return PolarisEventType.typesOfCategory(PolarisEventType.Category.ICECHUNK_REPOSITORY).stream();
   }
 
   @ParameterizedTest
-  @MethodSource("icechunkTableEventTypes")
-  void shouldResolveIcechunkTableResourceType(PolarisEventType eventType) {
+  @MethodSource("icechunkRepositoryEventTypes")
+  void shouldResolveIcechunkRepositoryResourceType(PolarisEventType eventType) {
     CapturingPersistenceListener listener = new CapturingPersistenceListener();
-    TableIdentifier identifier = TableIdentifier.of(NAMESPACE, "icechunk_tbl");
-    // List events name the namespace; every other Icechunk table event names the table.
+    TableIdentifier identifier = TableIdentifier.of(NAMESPACE, "icechunk_repo");
+    // List events name the namespace; every other Icechunk repository event names the repository.
     boolean listEvent =
-        eventType == PolarisEventType.BEFORE_LIST_ICECHUNK_TABLES
-            || eventType == PolarisEventType.AFTER_LIST_ICECHUNK_TABLES;
+        eventType == PolarisEventType.BEFORE_LIST_ICECHUNK_REPOSITORIES
+            || eventType == PolarisEventType.AFTER_LIST_ICECHUNK_REPOSITORIES;
     ImmutableAttributeMap.Builder attributes =
         ImmutableAttributeMap.builder().put(EventAttributes.CATALOG_NAME, CATALOG_NAME);
     if (listEvent) {

@@ -136,7 +136,7 @@ import org.apache.polaris.core.entity.PolarisEntityType;
 import org.apache.polaris.core.entity.TaskEntity;
 import org.apache.polaris.core.entity.table.GenericTableEntity;
 import org.apache.polaris.core.entity.table.IcebergTableLikeEntity;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.exceptions.CommitConflictException;
 import org.apache.polaris.core.exceptions.PolarisServiceUnavailableException;
 import org.apache.polaris.core.identity.provider.ServiceIdentityProvider;
@@ -2788,8 +2788,8 @@ public abstract class AbstractLocalIcebergCatalogTest extends CatalogTests<Local
                   .setParentId(namespace.getEntity().getId())
                   .setCreateTimestamp(System.currentTimeMillis())
                   .build();
-          case ICECHUNK_TABLE ->
-              new IcechunkTableEntity.Builder(identifier)
+          case ICECHUNK_REPOSITORY ->
+              new IcechunkRepositoryEntity.Builder(identifier)
                   .setBaseLocation(location)
                   .setId(id)
                   .setCatalogId(catalogEntity.getId())
@@ -2806,7 +2806,7 @@ public abstract class AbstractLocalIcebergCatalogTest extends CatalogTests<Local
   }
 
   @ParameterizedTest
-  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_TABLE, Icechunk table"})
+  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_REPOSITORY, Icechunk repository"})
   public void testRegisterTableRejectsExistingNonIcebergTable(
       PolarisEntitySubType subType, String label) {
     LocalIcebergCatalog catalog = catalog();
@@ -2827,7 +2827,7 @@ public abstract class AbstractLocalIcebergCatalogTest extends CatalogTests<Local
   }
 
   @ParameterizedTest
-  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_TABLE, Icechunk table"})
+  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_REPOSITORY, Icechunk repository"})
   public void testRegisterViewRejectsExistingNonIcebergTable(
       PolarisEntitySubType subType, String label) {
     LocalIcebergCatalog catalog = catalog();
@@ -2845,7 +2845,7 @@ public abstract class AbstractLocalIcebergCatalogTest extends CatalogTests<Local
   }
 
   @ParameterizedTest
-  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_TABLE, Icechunk table"})
+  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_REPOSITORY, Icechunk repository"})
   public void testCreateViewRejectsExistingNonIcebergTableWithoutWriting(
       PolarisEntitySubType subType, String label) {
     MeasuredFileIOFactory measured = new MeasuredFileIOFactory();
@@ -2873,7 +2873,7 @@ public abstract class AbstractLocalIcebergCatalogTest extends CatalogTests<Local
   }
 
   @ParameterizedTest
-  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_TABLE, Icechunk table"})
+  @CsvSource({"GENERIC_TABLE, Generic table", "ICECHUNK_REPOSITORY, Icechunk repository"})
   public void testValidateStagedTableCreateRejectsExistingNonIcebergTable(
       PolarisEntitySubType subType, String label) {
     LocalIcebergCatalog catalog = catalog();

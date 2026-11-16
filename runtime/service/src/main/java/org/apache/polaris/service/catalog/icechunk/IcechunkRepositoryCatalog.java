@@ -41,7 +41,7 @@ import org.apache.polaris.core.entity.CatalogEntity;
 import org.apache.polaris.core.entity.PolarisEntity;
 import org.apache.polaris.core.entity.PolarisEntitySubType;
 import org.apache.polaris.core.entity.PolarisEntityType;
-import org.apache.polaris.core.entity.table.IcechunkTableEntity;
+import org.apache.polaris.core.entity.table.IcechunkRepositoryEntity;
 import org.apache.polaris.core.persistence.PolarisMetaStoreManager;
 import org.apache.polaris.core.persistence.PolarisResolvedPathWrapper;
 import org.apache.polaris.core.persistence.dao.entity.BaseResult;
@@ -58,11 +58,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Creates, loads, lists and drops Icechunk table entities. Polaris stores the identity and the
- * repository root of an Icechunk table; it never reads or writes the repository itself.
+ * Creates, loads, lists and drops Icechunk repository entities. Polaris stores the identity and the
+ * root of an Icechunk repository; it never reads or writes the repository itself.
  */
-public class IcechunkTableCatalog {
-  private static final Logger LOGGER = LoggerFactory.getLogger(IcechunkTableCatalog.class);
+public class IcechunkRepositoryCatalog {
+  private static final Logger LOGGER = LoggerFactory.getLogger(IcechunkRepositoryCatalog.class);
 
   private final PolarisMetaStoreManager metaStoreManager;
   private final CallContext callContext;
@@ -71,7 +71,7 @@ public class IcechunkTableCatalog {
   private final CatalogEntity catalogEntity;
   private final LocationOverlapValidator locationOverlapValidator;
 
-  public IcechunkTableCatalog(
+  public IcechunkRepositoryCatalog(
       PolarisMetaStoreManager metaStoreManager,
       CallContext callContext,
       PolarisResolutionManifestCatalogView resolvedEntityView,
@@ -85,7 +85,7 @@ public class IcechunkTableCatalog {
     this.locationOverlapValidator = locationOverlapValidator;
   }
 
-  public IcechunkTableEntity createIcechunkTable(
+  public IcechunkRepositoryEntity createIcechunkRepository(
       TableIdentifier tableIdentifier, String location, Map<String, String> properties) {
     PolarisResolvedPathWrapper resolvedParent =
         resolvedEntityView.getResolvedPath(
@@ -109,7 +109,7 @@ public class IcechunkTableCatalog {
         FeatureConfiguration.ALLOW_CLIENT_SPECIFIED_TABLE_LOCATION, catalogEntity)) {
       throw new BadRequestException(
           "Catalog %s does not allow client-specified table locations (%s), "
-              + "but an Icechunk table requires one",
+              + "but an Icechunk repository requires one",
           catalogEntity.getName(),
           FeatureConfiguration.ALLOW_CLIENT_SPECIFIED_TABLE_LOCATION.key());
     }
@@ -151,8 +151,8 @@ public class IcechunkTableCatalog {
                 enabledFlags.size() == 1 ? "is" : "are"));
       }
       // The overlap queries are scoped by catalog and parent, so both ids must be set.
-      IcechunkTableEntity virtualEntity =
-          new IcechunkTableEntity.Builder(tableIdentifier)
+      IcechunkRepositoryEntity virtualEntity =
+          new IcechunkRepositoryEntity.Builder(tableIdentifier)
               .setCatalogId(catalogEntity.getId())
               .setParentId(parentId)
               .setBaseLocation(normalizedLocation)
@@ -161,8 +161,8 @@ public class IcechunkTableCatalog {
     }
 
     // Set the properties first, so that the validated location always wins.
-    IcechunkTableEntity entity =
-        new IcechunkTableEntity.Builder(tableIdentifier)
+    IcechunkRepositoryEntity entity =
+        new IcechunkRepositoryEntity.Builder(tableIdentifier)
             .setCatalogId(catalogEntity.getId())
             .setParentId(parentId)
             .setId(
@@ -185,36 +185,36 @@ public class IcechunkTableCatalog {
               "Unknown error status for identifier %s: %s with extraInfo: %s",
               tableIdentifier, res.getReturnStatus(), res.getExtraInformation()));
     }
-    IcechunkTableEntity resultEntity = IcechunkTableEntity.of(res.getEntity());
+    IcechunkRepositoryEntity resultEntity = IcechunkRepositoryEntity.of(res.getEntity());
     LOGGER.debug(
-        "Created Icechunk table entity {} with TableIdentifier {}", resultEntity, tableIdentifier);
+        "Created Icechunk repository entity {} with identifier {}", resultEntity, tableIdentifier);
     return resultEntity;
   }
 
-  public IcechunkTableEntity loadIcechunkTable(TableIdentifier tableIdentifier) {
-    // The path resolved for authorization, so a table replaced since then is not acted on.
+  public IcechunkRepositoryEntity loadIcechunkRepository(TableIdentifier tableIdentifier) {
+    // The path resolved for authorization, so a repository replaced since then is not acted on.
     PolarisResolvedPathWrapper resolvedEntities =
         resolvedEntityView.getResolvedPath(
-            ResolvedPathKey.ofTableLike(tableIdentifier), PolarisEntitySubType.ICECHUNK_TABLE);
-    IcechunkTableEntity entity =
-        IcechunkTableEntity.of(
+            ResolvedPathKey.ofTableLike(tableIdentifier), PolarisEntitySubType.ICECHUNK_REPOSITORY);
+    IcechunkRepositoryEntity entity =
+        IcechunkRepositoryEntity.of(
             resolvedEntities == null ? null : resolvedEntities.getRawLeafEntity());
     if (entity == null) {
       throw notFoundExceptionForTableLikeEntity(
-          tableIdentifier, PolarisEntitySubType.ICECHUNK_TABLE);
+          tableIdentifier, PolarisEntitySubType.ICECHUNK_REPOSITORY);
     }
     return entity;
   }
 
-  /** Removes the table from the catalog only. No cleanup task is scheduled for the repository. */
-  public void dropIcechunkTable(TableIdentifier tableIdentifier) {
-    // The path resolved for authorization, so a table replaced since then is not acted on.
+  /** Removes the registration only. No cleanup task is scheduled for the repository. */
+  public void dropIcechunkRepository(TableIdentifier tableIdentifier) {
+    // The path resolved for authorization, so a repository replaced since then is not acted on.
     PolarisResolvedPathWrapper resolvedEntities =
         resolvedEntityView.getResolvedPath(
-            ResolvedPathKey.ofTableLike(tableIdentifier), PolarisEntitySubType.ICECHUNK_TABLE);
+            ResolvedPathKey.ofTableLike(tableIdentifier), PolarisEntitySubType.ICECHUNK_REPOSITORY);
     if (resolvedEntities == null) {
       throw notFoundExceptionForTableLikeEntity(
-          tableIdentifier, PolarisEntitySubType.ICECHUNK_TABLE);
+          tableIdentifier, PolarisEntitySubType.ICECHUNK_REPOSITORY);
     }
 
     DropEntityResult dropEntityResult =
@@ -230,21 +230,21 @@ public class IcechunkTableCatalog {
     switch (dropEntityResult.getReturnStatus()) {
       case ENTITY_NOT_FOUND, CATALOG_PATH_CANNOT_BE_RESOLVED ->
           throw notFoundExceptionForTableLikeEntity(
-              tableIdentifier, PolarisEntitySubType.ICECHUNK_TABLE);
+              tableIdentifier, PolarisEntitySubType.ICECHUNK_REPOSITORY);
       case ENTITY_UNDROPPABLE ->
           throw new ForbiddenException(
-              "Icechunk table %s cannot be dropped: %s",
+              "Icechunk repository %s cannot be dropped: %s",
               tableIdentifier, dropEntityResult.getExtraInformation());
       default ->
           throw new ServiceFailureException(
-              "Failed to drop Icechunk table %s, status=%s, extraInfo=%s",
+              "Failed to drop Icechunk repository %s, status=%s, extraInfo=%s",
               tableIdentifier,
               dropEntityResult.getReturnStatus(),
               dropEntityResult.getExtraInformation());
     }
   }
 
-  public Page<TableIdentifier> listIcechunkTables(Namespace namespace, PageToken pageToken) {
+  public Page<TableIdentifier> listIcechunkRepositories(Namespace namespace, PageToken pageToken) {
     PolarisResolvedPathWrapper resolvedEntities =
         resolvedEntityView.getResolvedPath(ResolvedPathKey.ofNamespace(namespace));
     if (resolvedEntities == null) {
@@ -258,7 +258,7 @@ public class IcechunkTableCatalog {
             callContext.getPolarisCallContext(),
             PolarisEntity.toCoreList(catalogPath),
             PolarisEntityType.TABLE_LIKE,
-            PolarisEntitySubType.ICECHUNK_TABLE,
+            PolarisEntitySubType.ICECHUNK_REPOSITORY,
             pageToken)
         .getPage()
         .map(record -> TableIdentifier.of(parentNamespace, record.getName()));

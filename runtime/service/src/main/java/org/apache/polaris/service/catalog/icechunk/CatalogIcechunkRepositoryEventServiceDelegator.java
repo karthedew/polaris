@@ -31,35 +31,35 @@ import org.apache.polaris.core.collection.ImmutableAttributeMap;
 import org.apache.polaris.core.context.RealmContext;
 import org.apache.polaris.core.rest.NamespaceUtils;
 import org.apache.polaris.service.catalog.CatalogPrefixParser;
-import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkTableApiService;
+import org.apache.polaris.service.catalog.api.PolarisCatalogIcechunkRepositoryApiService;
 import org.apache.polaris.service.catalog.common.CatalogAdapter;
 import org.apache.polaris.service.events.EventAttributes;
 import org.apache.polaris.service.events.PolarisEvent;
 import org.apache.polaris.service.events.PolarisEventDispatcher;
 import org.apache.polaris.service.events.PolarisEventMetadataFactory;
 import org.apache.polaris.service.events.PolarisEventType;
-import org.apache.polaris.service.types.CreateIcechunkTableRequest;
+import org.apache.polaris.service.types.CreateIcechunkRepositoryRequest;
 
 /**
- * Emits Icechunk table events. Events carry only the catalog name and the table identifier (or the
+ * Emits Icechunk repository events. Events carry only the catalog name and the identifier (or the
  * namespace, for list), never request or response objects: responses can carry storage credentials.
  */
 @Decorator
 @Priority(1000)
-public class CatalogIcechunkTableEventServiceDelegator
-    implements PolarisCatalogIcechunkTableApiService, CatalogAdapter {
+public class CatalogIcechunkRepositoryEventServiceDelegator
+    implements PolarisCatalogIcechunkRepositoryApiService, CatalogAdapter {
 
-  @Inject @Delegate IcechunkTableCatalogAdapter delegate;
+  @Inject @Delegate IcechunkRepositoryCatalogAdapter delegate;
   @Inject PolarisEventDispatcher polarisEventDispatcher;
   @Inject PolarisEventMetadataFactory eventMetadataFactory;
   @Inject CatalogPrefixParser prefixParser;
 
   // Default constructor for CDI
-  public CatalogIcechunkTableEventServiceDelegator() {}
+  public CatalogIcechunkRepositoryEventServiceDelegator() {}
 
   @VisibleForTesting
-  public CatalogIcechunkTableEventServiceDelegator(
-      IcechunkTableCatalogAdapter delegate,
+  public CatalogIcechunkRepositoryEventServiceDelegator(
+      IcechunkRepositoryCatalogAdapter delegate,
       PolarisEventDispatcher polarisEventDispatcher,
       PolarisEventMetadataFactory eventMetadataFactory,
       CatalogPrefixParser prefixParser) {
@@ -70,46 +70,52 @@ public class CatalogIcechunkTableEventServiceDelegator
   }
 
   @Override
-  public Response createIcechunkTable(
+  public Response createIcechunkRepository(
       String prefix,
       String namespace,
-      CreateIcechunkTableRequest createIcechunkTableRequest,
-      String polarisIcechunkTableAccessDelegation,
+      CreateIcechunkRepositoryRequest createIcechunkRepositoryRequest,
+      String polarisIcechunkRepositoryAccessDelegation,
       RealmContext realmContext,
       SecurityContext securityContext) {
     String catalogName = prefixParser.prefixToCatalogName(prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, createIcechunkTableRequest.getName());
-    dispatchTableEvent(PolarisEventType.BEFORE_CREATE_ICECHUNK_TABLE, catalogName, identifier);
+    TableIdentifier identifier =
+        repositoryIdentifier(namespace, createIcechunkRepositoryRequest.getName());
+    dispatchRepositoryEvent(
+        PolarisEventType.BEFORE_CREATE_ICECHUNK_REPOSITORY, catalogName, identifier);
     Response resp =
-        delegate.createIcechunkTable(
+        delegate.createIcechunkRepository(
             prefix,
             namespace,
-            createIcechunkTableRequest,
-            polarisIcechunkTableAccessDelegation,
+            createIcechunkRepositoryRequest,
+            polarisIcechunkRepositoryAccessDelegation,
             realmContext,
             securityContext);
-    dispatchTableEvent(PolarisEventType.AFTER_CREATE_ICECHUNK_TABLE, catalogName, identifier);
+    dispatchRepositoryEvent(
+        PolarisEventType.AFTER_CREATE_ICECHUNK_REPOSITORY, catalogName, identifier);
     return resp;
   }
 
   @Override
-  public Response dropIcechunkTable(
+  public Response dropIcechunkRepository(
       String prefix,
       String namespace,
-      String icechunkTable,
+      String icechunkRepository,
       RealmContext realmContext,
       SecurityContext securityContext) {
     String catalogName = prefixParser.prefixToCatalogName(prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, icechunkTable);
-    dispatchTableEvent(PolarisEventType.BEFORE_DROP_ICECHUNK_TABLE, catalogName, identifier);
+    TableIdentifier identifier = repositoryIdentifier(namespace, icechunkRepository);
+    dispatchRepositoryEvent(
+        PolarisEventType.BEFORE_DROP_ICECHUNK_REPOSITORY, catalogName, identifier);
     Response resp =
-        delegate.dropIcechunkTable(prefix, namespace, icechunkTable, realmContext, securityContext);
-    dispatchTableEvent(PolarisEventType.AFTER_DROP_ICECHUNK_TABLE, catalogName, identifier);
+        delegate.dropIcechunkRepository(
+            prefix, namespace, icechunkRepository, realmContext, securityContext);
+    dispatchRepositoryEvent(
+        PolarisEventType.AFTER_DROP_ICECHUNK_REPOSITORY, catalogName, identifier);
     return resp;
   }
 
   @Override
-  public Response listIcechunkTables(
+  public Response listIcechunkRepositories(
       String prefix,
       String namespace,
       String pageToken,
@@ -119,10 +125,10 @@ public class CatalogIcechunkTableEventServiceDelegator
     String catalogName = prefixParser.prefixToCatalogName(prefix);
     Namespace namespaceObj =
         NamespaceUtils.splitNamespace(namespace, NamespaceUtils.DEFAULT_NAMESPACE_SEPARATOR);
-    if (polarisEventDispatcher.hasListeners(PolarisEventType.BEFORE_LIST_ICECHUNK_TABLES)) {
+    if (polarisEventDispatcher.hasListeners(PolarisEventType.BEFORE_LIST_ICECHUNK_REPOSITORIES)) {
       polarisEventDispatcher.dispatch(
           new PolarisEvent(
-              PolarisEventType.BEFORE_LIST_ICECHUNK_TABLES,
+              PolarisEventType.BEFORE_LIST_ICECHUNK_REPOSITORIES,
               eventMetadataFactory.create(),
               ImmutableAttributeMap.builder()
                   .put(EventAttributes.CATALOG_NAME, catalogName)
@@ -130,12 +136,12 @@ public class CatalogIcechunkTableEventServiceDelegator
                   .build()));
     }
     Response resp =
-        delegate.listIcechunkTables(
+        delegate.listIcechunkRepositories(
             prefix, namespace, pageToken, pageSize, realmContext, securityContext);
-    if (polarisEventDispatcher.hasListeners(PolarisEventType.AFTER_LIST_ICECHUNK_TABLES)) {
+    if (polarisEventDispatcher.hasListeners(PolarisEventType.AFTER_LIST_ICECHUNK_REPOSITORIES)) {
       polarisEventDispatcher.dispatch(
           new PolarisEvent(
-              PolarisEventType.AFTER_LIST_ICECHUNK_TABLES,
+              PolarisEventType.AFTER_LIST_ICECHUNK_REPOSITORIES,
               eventMetadataFactory.create(),
               ImmutableAttributeMap.builder()
                   .put(EventAttributes.CATALOG_NAME, catalogName)
@@ -146,51 +152,53 @@ public class CatalogIcechunkTableEventServiceDelegator
   }
 
   @Override
-  public Response loadIcechunkTable(
+  public Response loadIcechunkRepository(
       String prefix,
       String namespace,
-      String icechunkTable,
-      String polarisIcechunkTableAccessDelegation,
+      String icechunkRepository,
+      String polarisIcechunkRepositoryAccessDelegation,
       String accessMode,
       RealmContext realmContext,
       SecurityContext securityContext) {
     String catalogName = prefixParser.prefixToCatalogName(prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, icechunkTable);
-    dispatchTableEvent(PolarisEventType.BEFORE_LOAD_ICECHUNK_TABLE, catalogName, identifier);
+    TableIdentifier identifier = repositoryIdentifier(namespace, icechunkRepository);
+    dispatchRepositoryEvent(
+        PolarisEventType.BEFORE_LOAD_ICECHUNK_REPOSITORY, catalogName, identifier);
     Response resp =
-        delegate.loadIcechunkTable(
+        delegate.loadIcechunkRepository(
             prefix,
             namespace,
-            icechunkTable,
-            polarisIcechunkTableAccessDelegation,
+            icechunkRepository,
+            polarisIcechunkRepositoryAccessDelegation,
             accessMode,
             realmContext,
             securityContext);
-    dispatchTableEvent(PolarisEventType.AFTER_LOAD_ICECHUNK_TABLE, catalogName, identifier);
+    dispatchRepositoryEvent(
+        PolarisEventType.AFTER_LOAD_ICECHUNK_REPOSITORY, catalogName, identifier);
     return resp;
   }
 
   @Override
-  public Response loadIcechunkTableCredentials(
+  public Response loadIcechunkRepositoryCredentials(
       String prefix,
       String namespace,
-      String icechunkTable,
+      String icechunkRepository,
       String accessMode,
       RealmContext realmContext,
       SecurityContext securityContext) {
     String catalogName = prefixParser.prefixToCatalogName(prefix);
-    TableIdentifier identifier = tableIdentifier(namespace, icechunkTable);
-    dispatchTableEvent(
-        PolarisEventType.BEFORE_LOAD_ICECHUNK_TABLE_CREDENTIALS, catalogName, identifier);
+    TableIdentifier identifier = repositoryIdentifier(namespace, icechunkRepository);
+    dispatchRepositoryEvent(
+        PolarisEventType.BEFORE_LOAD_ICECHUNK_REPOSITORY_CREDENTIALS, catalogName, identifier);
     Response resp =
-        delegate.loadIcechunkTableCredentials(
-            prefix, namespace, icechunkTable, accessMode, realmContext, securityContext);
-    dispatchTableEvent(
-        PolarisEventType.AFTER_LOAD_ICECHUNK_TABLE_CREDENTIALS, catalogName, identifier);
+        delegate.loadIcechunkRepositoryCredentials(
+            prefix, namespace, icechunkRepository, accessMode, realmContext, securityContext);
+    dispatchRepositoryEvent(
+        PolarisEventType.AFTER_LOAD_ICECHUNK_REPOSITORY_CREDENTIALS, catalogName, identifier);
     return resp;
   }
 
-  private void dispatchTableEvent(
+  private void dispatchRepositoryEvent(
       PolarisEventType type, String catalogName, TableIdentifier identifier) {
     if (polarisEventDispatcher.hasListeners(type)) {
       polarisEventDispatcher.dispatch(
@@ -204,7 +212,7 @@ public class CatalogIcechunkTableEventServiceDelegator
     }
   }
 
-  private static TableIdentifier tableIdentifier(String namespace, String name) {
+  private static TableIdentifier repositoryIdentifier(String namespace, String name) {
     return TableIdentifier.of(
         NamespaceUtils.splitNamespace(namespace, NamespaceUtils.DEFAULT_NAMESPACE_SEPARATOR), name);
   }

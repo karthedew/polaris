@@ -16,28 +16,27 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.apache.polaris.service.catalog.icechunk;
+package org.apache.polaris.service.it;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import io.smallrye.common.annotation.Identifier;
 import jakarta.inject.Inject;
-import java.util.List;
-import org.apache.polaris.core.persistence.MetaStoreManagerFactory;
-import org.apache.polaris.core.persistence.bootstrap.RootCredentialsSet;
 import org.apache.polaris.service.Profiles;
+import org.apache.polaris.service.it.test.PolarisIcechunkRepositoryIntegrationTest;
+import org.apache.polaris.service.task.TaskErrorHandler;
+import org.junit.jupiter.api.AfterEach;
 
 @QuarkusTest
-@TestProfile(Profiles.DefaultNoSqlProfile.class)
-public class IcechunkTableCatalogNoSqlInMemTest extends AbstractIcechunkTableCatalogTest {
+@TestProfile(Profiles.IcechunkRepositoryFileIntegrationProfile.class)
+public class IcechunkRepositoryFileIntegrationTest
+    extends PolarisIcechunkRepositoryIntegrationTest {
+  @Inject
+  @Identifier("task-error-handler")
+  TaskErrorHandler taskErrorHandler;
 
-  @Inject MetaStoreManagerFactory metaStoreManagerFactory;
-
-  @Override
-  protected void bootstrapRealm(String realmName) {
-    metaStoreManagerFactory
-        .bootstrapRealms(
-            List.of(realmName),
-            RootCredentialsSet.fromList(List.of(realmName + ",aClientId,aSecret")))
-        .get(realmName);
+  @AfterEach
+  void checkTaskExceptions() {
+    taskErrorHandler.assertNoTaskExceptions();
   }
 }

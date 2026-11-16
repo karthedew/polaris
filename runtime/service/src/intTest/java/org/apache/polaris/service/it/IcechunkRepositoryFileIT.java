@@ -16,12 +16,10 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.apache.polaris.service.catalog.icechunk;
+package org.apache.polaris.service.it;
 
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.TestProfile;
-import org.apache.polaris.service.Profiles;
+import io.quarkus.test.junit.QuarkusIntegrationTest;
+import org.apache.polaris.service.it.test.PolarisIcechunkRepositoryIntegrationTest;
 
-@QuarkusTest
-@TestProfile(Profiles.DefaultProfile.class)
-public class IcechunkTableCatalogRelationalTest extends AbstractIcechunkTableCatalogTest {}
+@QuarkusIntegrationTest
+public class IcechunkRepositoryFileIT extends PolarisIcechunkRepositoryIntegrationTest {}
