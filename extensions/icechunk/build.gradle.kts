@@ -17,13 +17,18 @@
  * under the License.
  */
 
+import org.gradle.api.attributes.java.TargetJvmVersion
+import org.gradle.api.plugins.jvm.JvmTestSuite
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
   alias(libs.plugins.openapi.generator)
   id("polaris-server")
   id("org.kordamp.gradle.jandex")
+  id("polaris-server-test-runner")
 }
+
+val intTestJvmVersion = 21
 
 val icechunkRepositoryModels =
   listOf(
@@ -37,6 +42,9 @@ val icechunkRepositoryModels =
     .joinToString(",")
 
 dependencies {
+  // The full Polaris server (with this extension assembled in) that the intTest suite runs against.
+  polarisServer(project(path = ":polaris-server", configuration = "quarkusRunner"))
+
   implementation(project(":polaris-core"))
   // CatalogAdapter and other shared catalog service abstractions.
   implementation(project(":polaris-runtime-service"))
@@ -155,4 +163,80 @@ tasks.named<GenerateTask>("openApiGenerate") {
   inputs.dir(templatesDir)
   inputs.dir(specsDir)
   cleanupOutput = true
+}
+
+testing {
+  suites {
+    @Suppress("UnstableApiUsage")
+    register<JvmTestSuite>("intTest") {
+      dependencies {
+        implementation(platform(libs.quarkus.bom))
+        // Shared integration-test harness: PolarisIntegrationTestExtension and PolarisClient.
+        implementation(project(":polaris-tests"))
+        implementation(project(":polaris-runtime-test-common"))
+        implementation(project(":polaris-api-management-model"))
+        // GenericTable, returned by the GenericTableApi helper.
+        implementation(project(":polaris-api-catalog-service"))
+        implementation(platform(libs.iceberg.bom))
+        implementation("org.apache.iceberg:iceberg-api")
+        implementation(libs.jakarta.ws.rs.api)
+        // Standalone JAX-RS client runtime and JSON provider: this is a plain-JVM suite talking to
+        // an externally-spawned server.
+        implementation("org.jboss.resteasy:resteasy-client")
+        implementation("org.jboss.resteasy:resteasy-core")
+        implementation(platform(libs.jackson.bom))
+        implementation("com.fasterxml.jackson.core:jackson-databind")
+        implementation("com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider")
+        implementation(libs.assertj.core)
+      }
+      targets {
+        all {
+          val buildDir = project.layout.buildDirectory
+          testTask.configure {
+            environment(
+              "AWS_REGION",
+              providers.environmentVariable("AWS_REGION").getOrElse("us-west-2"),
+            )
+            environment(mapOf("POLARIS_BOOTSTRAP_CREDENTIALS" to "POLARIS,test-admin,test-secret"))
+            jvmArgs("--add-exports", "java.base/sun.nio.ch=ALL-UNNAMED")
+            systemProperty("java.security.manager", "allow")
+            maxParallelForks = 1
+
+            val buildDirFile = buildDir.get().asFile
+            val logsDir = buildDirFile.resolve("logs")
+
+            doFirst {
+              logsDir.deleteRecursively()
+              buildDirFile.resolve("quarkus.log").delete()
+            }
+
+            withPolarisServer(configurations.polarisServer) {
+              environment.put(
+                "AWS_REGION",
+                providers.environmentVariable("AWS_REGION").orElse("us-west-2"),
+              )
+              environment.putAll(
+                mapOf("POLARIS_BOOTSTRAP_CREDENTIALS" to "POLARIS,test-admin,test-secret"),
+              )
+              systemProperties.putAll(
+                mapOf(
+                  "quarkus.log.file.path" to logsDir.resolve("polaris.log").absolutePath,
+                  "polaris.features.\"ENABLE_ICECHUNK_REPOSITORIES\"" to "true",
+                  "polaris.features.\"SUPPORTED_CATALOG_STORAGE_TYPES\"" to "[\"FILE\"]",
+                  "polaris.features.\"ALLOW_INSECURE_STORAGE_TYPES\"" to "true",
+                  "polaris.readiness.ignore-severe-issues" to "true",
+                ),
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+listOf("intTestCompileClasspath", "intTestRuntimeClasspath").forEach {
+  configurations.named(it) {
+    attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, intTestJvmVersion)
+  }
 }
