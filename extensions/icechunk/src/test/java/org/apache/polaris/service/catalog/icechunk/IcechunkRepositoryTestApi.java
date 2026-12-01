@@ -61,7 +61,8 @@ final class IcechunkRepositoryTestApi {
             handlerFactory));
   }
 
-  private static PolarisAuthorizer allowAllAuthorizer() {
+  /** An authorizer that resolves the request and allows everything. */
+  static PolarisAuthorizer allowAllAuthorizer() {
     PolarisAuthorizer authorizer = Mockito.mock(PolarisAuthorizer.class);
     Mockito.doAnswer(
             invocation -> {

@@ -29,6 +29,28 @@ info:
     Defines the specification for the Polaris Icechunk Repository API. An Icechunk repository is
     stored as a Generic Table of the format `icechunk`.
 
+# Same servers as the Polaris Catalog API. The server code is generated with the `basePath`
+# variable set to `api/catalog`.
+servers:
+  - url: "{scheme}://{host}/{basePath}"
+    description: Server URL when the port can be inferred from the scheme
+    variables:
+      scheme:
+        description: The scheme of the URI, either http or https.
+        default: https
+      host:
+        description: The host address for the specified server
+        default: localhost
+      basePath:
+        description: Optional prefix to be appended to all routes
+        default: ""
+
+# Same security configuration as the Polaris Catalog API: all routes require an Authorization
+# header.
+security:
+  - OAuth2: [catalog]
+  - BearerAuth: []
+
 paths:
   /polaris/v1/{prefix}/namespaces/{namespace}/icechunk-repositories:
     parameters:
@@ -250,6 +272,19 @@ paths:
           $ref: '../iceberg-rest-catalog-open-api.yaml#/components/responses/ServerErrorResponse'
 
 components:
+  securitySchemes:
+    OAuth2:
+      type: oauth2
+      description: This scheme is used for OAuth2 authorization, as in the Polaris Catalog API.
+      flows:
+        clientCredentials:
+          tokenUrl: /v1/oauth/tokens
+          scopes:
+            catalog: Allows interacting with the Config and Catalog APIs
+    BearerAuth:
+      type: http
+      scheme: bearer
+
   parameters:
     icechunk-repository:
       name: icechunk-repository

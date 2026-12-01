@@ -21,6 +21,8 @@ package org.apache.polaris.service.catalog.icechunk;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.Map;
@@ -166,6 +168,21 @@ public class IcechunkRepositoryCatalogAdapterTest {
         .setLocation(location)
         .setProperties(properties)
         .build();
+  }
+
+  /**
+   * The resource class is generated from the extension's own spec file, which has to repeat the
+   * base path and the security requirement of the Polaris Catalog API.
+   */
+  @Test
+  public void testGeneratedResourceIsUnderCatalogBasePathAndAuthenticated() {
+    assertThat(PolarisCatalogIcechunkRepositoryApi.class.getAnnotation(Path.class).value())
+        .isEqualTo("/api/catalog/" + IcechunkRepositoryEndpoints.V1_ICECHUNK_REPOSITORIES);
+    assertThat(PolarisCatalogIcechunkRepositoryApi.class.getDeclaredMethods())
+        .filteredOn(method -> method.getReturnType() == Response.class)
+        .hasSize(5)
+        .allSatisfy(method ->
+            assertThat(method.getAnnotation(RolesAllowed.class)).as(method.getName()).isNotNull());
   }
 
   @Test
