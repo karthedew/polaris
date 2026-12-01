@@ -113,6 +113,7 @@ dependencies {
     api(project(":polaris-extensions-metrics-reports-jdbc"))
     api(project(":polaris-extensions-openlineage"))
     api(project(":polaris-extensions-semantic-models"))
+    api(project(":polaris-extensions-icechunk"))
     api(project(":polaris-extensions-storage-cloudflare-r2"))
     api(project(":polaris-hms-testcontainer"))
 
