@@ -353,23 +353,12 @@ components:
 
         - `location` (REQUIRED): root URI of the Icechunk repository. For example:
           s3://<my-bucket>/path/to/repo/. Polaris appends a trailing `/` if it is missing. The
-          location cannot be changed after the repository is registered, and it must follow these rules:
-          - It must lie within the catalog's allowed locations.
-          - It must lie under the namespace location, unless unstructured table locations are
-            enabled for the catalog.
-          - Unless overlapping table locations are allowed for the catalog, it must not equal the
-            location of its namespace or of a parent namespace, and it must not overlap the
-            location of another Iceberg table, Icechunk repository or namespace, or, when the list-based
-            check runs, of a generic table that has a location. Without the optimized sibling check
-            (`OPTIMIZED_SIBLING_CHECK`), only the entities under the same namespace, including a
-            namespace with the same name as the repository, and the parent namespaces are compared.
-            Sibling Iceberg tables' `write.data.path` and `write.metadata.path` are also compared.
-            With the optimized sibling check, base locations are checked across the catalog; when
-            unstructured table locations are allowed, the list-based check also runs to cover
-            sibling tables' write paths.
+          location cannot be changed after the repository is registered. It must follow the rules
+          for the `base-location` of a Generic Table: it must lie within the catalog's allowed
+          locations and under the namespace location, and, unless overlapping table locations are
+          allowed for the catalog, it must not overlap the location of another table or namespace.
 
-        - `properties` (OPTIONAL): properties for the Icechunk repository. They must not contain the key
-          `location`; the repository root goes in the `location` field.
+        - `properties` (OPTIONAL): properties for the Icechunk repository.
       required:
         - name
         - location
